@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
     name: 'Kasir Kedai Bu Sabar',
-    short_name: 'Kasir KBS',
+    short_name: 'Kasir Kedai Bu Sabar',
     description: 'Aplikasi kasir Kedai Bu Sabar',
     start_url: '/',
     scope: '/',
