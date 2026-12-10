@@ -1,0 +1,119 @@
+'use client';
+import { useState } from 'react';
+import type { CartItem, Order, OrderType, PaidMethod, PaymentMethod } from '../types';
+
+/** Semua state keranjang kasir: item, pelanggan, pembayaran, DP. */
+export function useCart() {
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [customerName, setCustomerName] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Belum Bayar');
+  const [cashGiven, setCashGiven] = useState('');
+  const [dpAmount, setDpAmount] = useState('');
+  const [dpMethod, setDpMethod] = useState<PaidMethod>('Cash');
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+
+  // ── turunan ──
+  const total = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
+  const dp = parseInt(dpAmount) || 0;
+  /** DP dianggap berlaku kalau sudah ada pembayaran (bukan "Belum Bayar"). */
+  const dpActive = paymentMethod !== 'Belum Bayar' && dp > 0;
+  /** Yang masih harus dibayar sekarang (total dikurangi DP). */
+  const remainder = dpActive ? Math.max(0, total - dp) : total;
+
+  // ── item ──
+  const addItem = (item: CartItem) =>
+    setItems(prev => {
+      const i = prev.findIndex(c => c.cartKey === item.cartKey);
+      if (i === -1) return [...prev, item];
+      return prev.map((c, idx) => idx === i ? { ...c, qty: Number(c.qty) + Number(item.qty) } : c);
+    });
+
+  const addCustom = (name: string, price: number, orderType: OrderType) => {
+    const key = `custom-${crypto.randomUUID()}`;
+    setItems(prev => [...prev, {
+      cartKey: key, id: key, name, price, category: 'Dadakan', qty: 1, note: '', isDone: false,
+      isCustom: true, orderType, selectedVariants: [], finalPrice: price,
+    }]);
+  };
+
+  const changeQty = (idx: number, delta: number) =>
+    setItems(prev => {
+      const q = (Number(prev[idx].qty) || 0) + delta;
+      if (q <= 0) return prev.filter((_, i) => i !== idx);
+      return prev.map((c, i) => i === idx ? { ...c, qty: q } : c);
+    });
+
+  const setQty = (idx: number, val: string) =>
+    setItems(prev => prev.map((c, i) => i === idx ? { ...c, qty: val === '' ? '' : Number(val) } : c));
+
+  const normalizeQty = (idx: number) =>
+    setItems(prev => prev.map((c, i) => i === idx && (!c.qty || Number(c.qty) <= 0) ? { ...c, qty: 1 } : c));
+
+  /** Edit nama / harga satuan / catatan satu item di keranjang. */
+  const editItem = (idx: number, patch: { name: string; price: number; note: string }) =>
+    setItems(prev => prev.map((c, i) => {
+      if (i !== idx) return c;
+      const changed = patch.name !== c.name || patch.price !== c.finalPrice;
+      return {
+        ...c,
+        name: patch.name,
+        finalPrice: patch.price,
+        note: patch.note,
+        isEdited: c.isEdited || changed,
+        // item yang harganya/namanya diubah tidak boleh ikut menggabung dengan item menu asli
+        cartKey: changed && !c.isEdited ? `${c.cartKey}__edit-${crypto.randomUUID()}` : c.cartKey,
+      };
+    }));
+
+  // ── lifecycle ──
+  const clear = () => {
+    setItems([]); setCustomerName(''); setOrderNote(''); setPaymentMethod('Belum Bayar');
+    setCashGiven(''); setDpAmount(''); setDpMethod('Cash'); setEditingOrder(null);
+  };
+
+  /** Muat order dari tab Dapur untuk diedit. */
+  const loadOrder = (o: Order) => {
+    setEditingOrder(o);
+    setCustomerName(o.customer_name);
+    setItems(o.items.map(i => ({ ...i })));
+    setOrderNote(o.order_note ?? '');
+    setPaymentMethod(o.payment_method);
+    setDpAmount(o.dp_amount ? String(o.dp_amount) : '');
+    setDpMethod(o.dp_method ?? 'Cash');
+    setCashGiven('');
+  };
+
+  // ── validasi & payload ──
+  const validate = (): string | null => {
+    if (!customerName || items.length === 0) return 'Data belum lengkap!';
+    if (paymentMethod !== 'Belum Bayar') {
+      if (paymentMethod === 'DP' && dp <= 0) return 'Isi nominal DP!';
+      if (dp > 0 && dp >= total) return 'DP harus lebih kecil dari total!';
+    }
+    return null;
+  };
+
+  const cleanItems = () => items.map(c => ({ ...c, qty: Number(c.qty) || 1 }));
+
+  /**
+   * Kolom DP untuk Supabase. Hanya dikirim kalau perlu, jadi order biasa
+   * tetap jalan walau kolom dp_amount belum dibuat di database.
+   */
+  const dpPayload = () => {
+    if (dpActive) return { dp_amount: dp, dp_method: dpMethod };
+    const hadDp = (editingOrder?.dp_amount ?? 0) > 0;
+    return hadDp ? { dp_amount: 0, dp_method: null } : {};
+  };
+
+  return {
+    items, customerName, setCustomerName, orderNote, setOrderNote,
+    paymentMethod, setPaymentMethod, cashGiven, setCashGiven,
+    dpAmount, setDpAmount, dpMethod, setDpMethod,
+    editingOrderId: editingOrder?.id ?? null,
+    total, dp, dpActive, remainder,
+    addItem, addCustom, changeQty, setQty, normalizeQty, editItem,
+    clear, loadOrder, validate, cleanItems, dpPayload,
+  };
+}
+export type CartApi = ReturnType<typeof useCart>;

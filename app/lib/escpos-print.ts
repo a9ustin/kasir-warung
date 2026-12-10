@@ -8,22 +8,57 @@ export type PrintData = {
   items: { name: string; qty: number | string; price: number; orderType: string; note?: string }[];
   total: number;
   cash_given?: number;
+  /** DP yang sudah dibayar (opsional). */
+  dp_amount?: number;
+  dp_method?: string | null;
 };
+
+const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
+
+const fmtTanggal = (iso: string) =>
+  new Date(iso).toLocaleString('id-ID', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+
+// ------------------------------------------------------------
+// Baris ringkasan pembayaran (dipakai ESC/POS & HTML supaya sama)
+// ------------------------------------------------------------
+type SummaryRow = { label: string; value: string; bold?: boolean };
+
+function paymentRows(data: PrintData): SummaryRow[] {
+  const rows: SummaryRow[] = [];
+  const isDP = data.payment_method === 'DP';
+  const dp = Math.min(Math.max(data.dp_amount ?? 0, 0), data.total);
+  const hasDp = dp > 0 && data.payment_method !== 'Belum Bayar';
+  const due = hasDp ? data.total - dp : data.total;
+
+  if (hasDp) {
+    rows.push({ label: `DP (${data.dp_method || 'Cash'})`, value: rp(dp) });
+    rows.push({ label: isDP ? 'SISA BAYAR' : 'Sisa dilunasi', value: rp(due), bold: true });
+  }
+  if (data.payment_method === 'Cash' && (data.cash_given ?? 0) > 0) {
+    rows.push({ label: 'Tunai', value: rp(data.cash_given!) });
+    rows.push({ label: 'Kembali', value: rp(Math.max(0, data.cash_given! - due)), bold: true });
+  }
+  return rows;
+}
 
 // ============================================================
 // ESC/POS — untuk Web Bluetooth (HP Android)
+// SEMUA teks pakai ukuran font yang sama (tidak ada GS ! besar),
+// jadi lebar 32 kolom selalu pas dan tidak ada baris yang "meledak".
 // ============================================================
 const ESC = 0x1b;
-const GS  = 0x1d;
+const GS = 0x1d;
 const cmd = {
   INIT:         [ESC, 0x40],
   ALIGN_LEFT:   [ESC, 0x61, 0x00],
   ALIGN_CENTER: [ESC, 0x61, 0x01],
   BOLD_ON:      [ESC, 0x45, 0x01],
   BOLD_OFF:     [ESC, 0x45, 0x00],
-  FONT_NORMAL:  [GS,  0x21, 0x00],
-  FONT_MEDIUM:  [GS,  0x21, 0x11],
-  FEED_CUT:     [GS,  0x56, 0x42, 0x10],
+  FONT_NORMAL:  [GS, 0x21, 0x00], // selalu ukuran normal
+  FEED_CUT:     [GS, 0x56, 0x42, 0x10],
   LF:           [0x0a],
 };
 
@@ -42,84 +77,76 @@ function bytes(...chunks: (number[] | Uint8Array | string)[]): Uint8Array {
 }
 
 const COL = 32;
+const LINE = '-'.repeat(COL) + '\n';
+
 function padRow(left: string, right: string): string {
   const gap = COL - left.length - right.length;
   return left + (gap > 0 ? ' '.repeat(gap) : ' ') + right;
 }
 
 function wrapText(text: string, maxLen = COL): string[] {
-  const words = text.split(' ');
   const lines: string[] = [];
   let cur = '';
-  for (const w of words) {
-    if ((cur + (cur ? ' ' : '') + w).length <= maxLen) {
-      cur += (cur ? ' ' : '') + w;
-    } else {
-      if (cur) lines.push(cur);
-      cur = w.length > maxLen ? w.slice(0, maxLen) : w;
+  for (const raw of text.split(' ')) {
+    let w = raw;
+    // kata yang lebih panjang dari 1 baris dipotong per baris (bukan dibuang)
+    while (w.length > maxLen) {
+      if (cur) { lines.push(cur); cur = ''; }
+      lines.push(w.slice(0, maxLen));
+      w = w.slice(maxLen);
     }
+    if (!w) continue;
+    if ((cur + (cur ? ' ' : '') + w).length <= maxLen) cur += (cur ? ' ' : '') + w;
+    else { lines.push(cur); cur = w; }
   }
   if (cur) lines.push(cur);
-  return lines;
+  return lines.length ? lines : [''];
 }
 
 export function buildReceipt(data: PrintData): Uint8Array {
   const chunks: (number[] | string)[] = [];
   const add = (...c: (number[] | string)[]) => chunks.push(...c);
-  const nl  = () => add(cmd.LF);
 
-  add(cmd.INIT);
-  add(cmd.ALIGN_CENTER, cmd.FONT_MEDIUM, cmd.BOLD_ON);
+  add(cmd.INIT, cmd.FONT_NORMAL, cmd.BOLD_OFF);
+  add(cmd.ALIGN_CENTER, cmd.BOLD_ON);
   add('KEDAI BU SABAR\n');
-  add(cmd.FONT_NORMAL, cmd.BOLD_OFF);
+  add(cmd.BOLD_OFF);
   add('Duwet Lor RT 02 RW 16 Baturetno\n');
   add('083811014351\n');
-  add('--------------------------------\n');
-  nl();
+  add(LINE);
 
   add(cmd.ALIGN_LEFT);
-  const tgl = new Date(data.created_at).toLocaleString('id-ID', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
-  add(`Tgl  : ${tgl}\n`);
+  add(`Tgl  : ${fmtTanggal(data.created_at)}\n`);
   add(`Nama : ${data.customer_name}\n`);
   if (data.order_note) add(`Ket  : ${data.order_note}\n`);
-  add('--------------------------------\n');
+  add(LINE);
 
   for (const item of data.items) {
     const qty = Number(item.qty) || 1;
-    const label = item.name;
-    const lines = wrapText(label, COL - 2);
-    add(cmd.BOLD_ON);
-    add(lines[0] + '\n');
-    add(cmd.BOLD_OFF);
+    const lines = wrapText(item.name, COL - 2);
+    add(cmd.BOLD_ON, lines[0] + '\n', cmd.BOLD_OFF);
     for (let i = 1; i < lines.length; i++) add('  ' + lines[i] + '\n');
     if (item.note) add(`  *${item.note}*\n`);
-    const subtotal = `Rp ${(qty * item.price).toLocaleString('id-ID')}`;
-    add(padRow(`  ${qty} x ${item.price.toLocaleString('id-ID')}`, subtotal) + '\n');
+    add(padRow(`  ${qty} x ${item.price.toLocaleString('id-ID')}`, rp(qty * item.price)) + '\n');
   }
 
-  add('--------------------------------\n');
-  add(cmd.BOLD_ON, cmd.FONT_MEDIUM);
-  add(padRow('TOTAL', `Rp ${data.total.toLocaleString('id-ID')}`) + '\n');
-  add(cmd.FONT_NORMAL, cmd.BOLD_OFF);
+  add(LINE);
+  add(cmd.BOLD_ON, padRow('TOTAL', rp(data.total)) + '\n', cmd.BOLD_OFF);
 
-  if (data.payment_method === 'Cash' && (data.cash_given ?? 0) > 0) {
-    add('--------------------------------\n');
-    add(padRow('Tunai', `Rp ${data.cash_given!.toLocaleString('id-ID')}`) + '\n');
-    const kembali = Math.max(0, data.cash_given! - data.total);
-    add(cmd.BOLD_ON);
-    add(padRow('Kembali', `Rp ${kembali.toLocaleString('id-ID')}`) + '\n');
-    add(cmd.BOLD_OFF);
+  const rows = paymentRows(data);
+  if (rows.length) {
+    add(LINE);
+    for (const r of rows) {
+      if (r.bold) add(cmd.BOLD_ON, padRow(r.label, r.value) + '\n', cmd.BOLD_OFF);
+      else add(padRow(r.label, r.value) + '\n');
+    }
   }
 
-  nl();
-  add(cmd.ALIGN_CENTER, cmd.BOLD_ON);
-  add('Terima Kasih!\n');
-  add(cmd.BOLD_OFF);
-  nl(); nl();
-  add(cmd.FEED_CUT);
+  add(cmd.ALIGN_CENTER);
+  if (data.payment_method === 'DP') add(cmd.LF, cmd.BOLD_ON, '** BELUM LUNAS **\n', cmd.BOLD_OFF);
+  add(cmd.LF, cmd.BOLD_ON, 'Terima Kasih!\n', cmd.BOLD_OFF);
+  add(cmd.LF, cmd.LF);
+  add(cmd.FONT_NORMAL, cmd.ALIGN_LEFT, cmd.FEED_CUT);
   return bytes(...chunks);
 }
 
@@ -190,34 +217,32 @@ async function writeInChunks(char: BluetoothRemoteGATTCharacteristic, data: Uint
 // Print via window.print() — Laptop / USB
 // Inject iframe tersembunyi berisi HTML struk, print, lalu hapus
 // ============================================================
-function printViaHTML(data: PrintData): void {
-  const tgl = new Date(data.created_at).toLocaleString('id-ID', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
+const esc = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+function printViaHTML(data: PrintData): void {
   const itemsHTML = data.items.map(item => {
     const qty = Number(item.qty) || 1;
-    const subtotal = (qty * item.price).toLocaleString('id-ID');
-    const label = item.name;
-    const noteHTML = item.note ? `<div class="note">*${item.note}*</div>` : '';
+    const noteHTML = item.note ? `<div class="note">*${esc(item.note)}*</div>` : '';
     return `
       <div class="item">
-        <div class="item-name">${label}</div>
+        <div class="item-name">${esc(item.name)}</div>
         ${noteHTML}
         <div class="item-row">
           <span>${qty} x ${item.price.toLocaleString('id-ID')}</span>
-          <span>Rp ${subtotal}</span>
+          <span>${rp(qty * item.price)}</span>
         </div>
       </div>`;
   }).join('');
 
-  const cashHTML = (data.payment_method === 'Cash' && (data.cash_given ?? 0) > 0) ? `
-    <div class="divider"></div>
-    <div class="item-row"><span>Tunai</span><span>Rp ${data.cash_given!.toLocaleString('id-ID')}</span></div>
-    <div class="item-row bold"><span>Kembali</span><span>Rp ${Math.max(0, data.cash_given! - data.total).toLocaleString('id-ID')}</span></div>
-  ` : '';
+  const rows = paymentRows(data);
+  const rowsHTML = rows.length
+    ? `<div class="divider"></div>` +
+      rows.map(r => `<div class="row${r.bold ? ' bold' : ''}"><span>${esc(r.label)}</span><span>${r.value}</span></div>`).join('')
+    : '';
+  const belumLunas = data.payment_method === 'DP' ? `<div class="footer">** BELUM LUNAS **</div>` : '';
 
+  // Semua teks 12px — tidak ada ukuran font yang berbeda-beda.
   const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -227,6 +252,7 @@ function printViaHTML(data: PrintData): void {
   body {
     font-family: 'Courier New', Courier, monospace;
     font-size: 12px;
+    line-height: 1.3;
     width: 58mm;
     color: #000;
     background: #fff;
@@ -234,15 +260,16 @@ function printViaHTML(data: PrintData): void {
   }
   .center { text-align: center; }
   .bold { font-weight: bold; }
-  .store-name { font-size: 15px; font-weight: bold; text-align: center; margin: 4px 0 2px; }
-  .store-info { font-size: 10px; text-align: center; }
+  .store-name { font-weight: bold; text-align: center; margin: 4px 0 2px; }
+  .store-info { text-align: center; }
   .divider { border-top: 1px dashed #000; margin: 6px 0; }
-  .info-row { margin: 2px 0; font-size: 11px; }
+  .info-row { margin: 2px 0; }
   .item { margin: 4px 0; }
-  .item-name { font-weight: bold; font-size: 12px; }
-  .note { font-size: 10px; padding-left: 4px; }
-  .item-row { display: flex; justify-content: space-between; font-size: 11px; padding-left: 4px; }
-  .total-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 14px; margin: 4px 0; }
+  .item-name { font-weight: bold; }
+  .note { padding-left: 4px; }
+  .item-row { display: flex; justify-content: space-between; padding-left: 4px; }
+  .row { display: flex; justify-content: space-between; margin: 2px 0; }
+  .total-row { display: flex; justify-content: space-between; font-weight: bold; margin: 4px 0; }
   .footer { text-align: center; font-weight: bold; margin-top: 8px; }
   @page { margin: 0; size: 58mm auto; }
 </style>
@@ -252,19 +279,19 @@ function printViaHTML(data: PrintData): void {
   <div class="store-info">Duwet Lor RT 02 RW 16 Baturetno</div>
   <div class="store-info">083811014351</div>
   <div class="divider"></div>
-  <div class="info-row">Tgl  : ${tgl}</div>
-  <div class="info-row">Nama : ${data.customer_name}</div>
-  ${data.order_note ? `<div class="info-row">Ket  : ${data.order_note}</div>` : ''}
+  <div class="info-row">Tgl  : ${fmtTanggal(data.created_at)}</div>
+  <div class="info-row">Nama : ${esc(data.customer_name)}</div>
+  ${data.order_note ? `<div class="info-row">Ket  : ${esc(data.order_note)}</div>` : ''}
   <div class="divider"></div>
   ${itemsHTML}
   <div class="divider"></div>
-  <div class="total-row"><span>TOTAL</span><span>Rp ${data.total.toLocaleString('id-ID')}</span></div>
-  ${cashHTML}
+  <div class="total-row"><span>TOTAL</span><span>${rp(data.total)}</span></div>
+  ${rowsHTML}
+  ${belumLunas}
   <div class="footer">Terima Kasih!</div>
 </body>
 </html>`;
 
-  // Inject ke iframe tersembunyi → print → hapus
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:58mm;height:0;border:none;';
   document.body.appendChild(iframe);
@@ -284,7 +311,7 @@ function printViaHTML(data: PrintData): void {
 // ============================================================
 export async function printReceipt(
   data: PrintData,
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string | null) => void
 ): Promise<void> {
   const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   const hasBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
@@ -308,5 +335,5 @@ export async function printReceipt(
   // Laptop → pakai iframe print (USB printer via Windows driver)
   onStatus?.('Membuka dialog print...');
   printViaHTML(data);
-  setTimeout(() => onStatus?.(null as unknown as string), 2000);
+  setTimeout(() => onStatus?.(null), 2000);
 }

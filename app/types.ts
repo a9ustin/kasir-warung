@@ -1,0 +1,30 @@
+export type MenuItem = { id: string; name: string; price: number; category: string };
+export type VariantGroup = { id: string; name: string; is_required: boolean };
+export type VariantOption = { id: string; group_id: string; option_name: string; price_add: number };
+export type MenuVariantGroup = { id: string; menu_id: string; group_id: string };
+export type SelectedVariant = { group_id: string; group_name: string; option_name: string; price_add: number };
+export type OrderType = 'Dine In' | 'Take Away';
+
+export type CartItem = {
+  cartKey: string; id: string; name: string; price: number; category: string;
+  qty: number | ''; note: string; isDone: boolean; isCustom?: boolean; isEdited?: boolean;
+  orderType: OrderType; selectedVariants: SelectedVariant[]; finalPrice: number;
+};
+
+export type PaidMethod = 'Cash' | 'QRIS Mandiri' | 'QRIS Gopay';
+export type PaymentMethod = 'Belum Bayar' | 'DP' | PaidMethod;
+export const PAID_METHODS: PaidMethod[] = ['Cash', 'QRIS Mandiri', 'QRIS Gopay'];
+
+export type Order = {
+  id: string; customer_name: string; order_note: string; items: CartItem[]; total: number;
+  status: 'To Do' | 'In Progress' | 'Done';
+  payment_method: PaymentMethod;
+  /** Uang muka yang sudah dibayar (kolom baru di tabel orders). */
+  dp_amount?: number | null;
+  /** DP dibayar pakai apa. */
+  dp_method?: PaidMethod | null;
+  created_at: string;
+};
+
+export type Tab = 'KASIR' | 'TRACKER' | 'REKAP' | 'MASTER';
+export type MasterSubTab = 'MENU' | 'VARIAN';
