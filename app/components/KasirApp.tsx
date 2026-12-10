@@ -62,7 +62,7 @@ export default function KasirApp() {
       items: cart.cleanItems(),
       total: cart.total,
       status: 'To Do',
-      payment_method: cart.paymentMethod,
+      payment_method: cart.effectivePayment,
       ...cart.dpPayload(),
     };
     const { error } = cart.editingOrderId
@@ -78,11 +78,11 @@ export default function KasirApp() {
     printer.print({
       created_at: new Date().toISOString(),
       customer_name: cart.customerName,
-      payment_method: cart.paymentMethod,
+      payment_method: cart.effectivePayment,
       order_note: cart.orderNote,
       items: toPrintItems(cart.items),
       total: cart.total,
-      cash_given: parseInt(cart.cashGiven) || 0,
+      cash_given: cart.dpLunas ? cart.dp : parseInt(cart.cashGiven) || 0,
       ...(cart.dpActive ? { dp_amount: cart.dp, dp_method: cart.dpMethod } : {}),
     });
   };

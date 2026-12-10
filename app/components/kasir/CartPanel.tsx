@@ -10,7 +10,7 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
   cart: CartApi; mobileOpen: boolean; onCloseMobile: () => void;
   onCancelEdit: () => void; onSubmit: () => void; onPrint: () => void; toast: (m: string) => void;
 }) {
-  const { items, total, dp, dpActive, remainder, editingOrderId } = cart;
+  const { items, total, dp, dpActive, dpLunas, change, remainder, editingOrderId } = cart;
   return (
     <div className={`xl:col-span-4 bg-white rounded-3xl border shadow-sm xl:sticky top-20 max-h-[calc(100vh-5rem)] overflow-y-auto ${mobileOpen ? 'fixed inset-0 z-[60] rounded-none max-h-screen' : 'hidden xl:block'}`}>
       <div className="p-5">
@@ -48,9 +48,15 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
               <div className="flex justify-between text-green-600 font-bold"><span>DP ({cart.dpMethod})</span><span>− {rp(dp)}</span></div>
             </div>
           )}
+          {dpLunas && (
+            <div className="mb-3 space-y-1 text-sm">
+              <div className="flex justify-between text-gray-500 font-bold"><span>Total</span><span>{rp(total)}</span></div>
+              <div className="flex justify-between text-green-600 font-bold"><span>Uang diterima ({cart.dpMethod})</span><span>{rp(dp)}</span></div>
+            </div>
+          )}
           <div className="flex justify-between items-center mb-4">
-            <span className="text-sm text-gray-500 font-bold">{dpActive ? 'Sisa Bayar' : 'Total'}</span>
-            <span className="text-2xl font-black text-orange-600">{rp(remainder)}</span>
+            <span className="text-sm text-gray-500 font-bold">{dpLunas ? 'Kembalian' : dpActive ? 'Sisa Bayar' : 'Total'}</span>
+            <span className={`text-2xl font-black ${dpLunas ? 'text-green-600' : 'text-orange-600'}`}>{rp(dpLunas ? change : remainder)}</span>
           </div>
           <div className="flex gap-2">
             {editingOrderId && <button onClick={onCancelEdit} className="bg-gray-100 text-gray-500 font-bold px-3 rounded-2xl text-sm">Batal</button>}

@@ -6,12 +6,11 @@ import { PAID_METHODS, type PaymentMethod } from '../../types';
 export default function PaymentBox({ cart }: { cart: CartApi }) {
   const {
     paymentMethod, setPaymentMethod, cashGiven, setCashGiven,
-    dpAmount, setDpAmount, dpMethod, setDpMethod, total, dp, remainder,
+    dpAmount, setDpAmount, dpMethod, setDpMethod, total, dp, remainder, dpActive, dpLunas, change,
   } = cart;
 
   // Bagian DP tampil saat metode "DP", atau saat order lama yang sudah ada DP-nya dilunasi.
   const showDp = paymentMethod === 'DP' || (paymentMethod !== 'Belum Bayar' && dp > 0);
-  const dpTooBig = dp > 0 && dp >= total;
   const given = parseInt(cashGiven) || 0;
 
   const dpQuick = [
@@ -38,7 +37,7 @@ export default function PaymentBox({ cart }: { cart: CartApi }) {
           <p className="text-[10px] font-black text-orange-600 uppercase tracking-wider mb-1.5">
             {paymentMethod === 'DP' ? '💸 Uang Muka (DP)' : '💸 DP yang sudah dibayar'}
           </p>
-          <input type="number" inputMode="numeric" placeholder="Nominal DP..." value={dpAmount} onChange={e => setDpAmount(e.target.value)} className={`w-full p-2.5 rounded-xl text-sm font-bold border-2 outline-none mb-2 ${dpTooBig ? 'border-red-300 bg-red-50' : 'border-orange-200'}`} />
+          <input type="number" inputMode="numeric" placeholder="Nominal DP..." value={dpAmount} onChange={e => setDpAmount(e.target.value)} className={`w-full p-2.5 rounded-xl text-sm font-bold border-2 outline-none mb-2 ${dpLunas ? 'border-green-300 bg-green-50' : 'border-orange-200'}`} />
           <div className="flex gap-1.5 mb-2">
             {dpQuick.map(b => (
               <button key={b.label} onClick={() => setDpAmount(String(b.val))} className="flex-1 py-1.5 bg-white border border-orange-200 rounded-lg text-xs font-black text-orange-700">{b.label}</button>
@@ -50,8 +49,16 @@ export default function PaymentBox({ cart }: { cart: CartApi }) {
               {PAID_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
           </div>
-          {dpTooBig && <p className="text-[11px] font-bold text-red-500 mb-2">DP harus lebih kecil dari total.</p>}
-          {dp > 0 && !dpTooBig && (
+          {dpLunas && (
+            <div className="bg-white p-2.5 rounded-xl border border-green-200 mb-1">
+              <div className="flex justify-between">
+                <span className="text-[10px] font-black text-green-500 uppercase self-center">Kembalian</span>
+                <span className="text-lg font-black text-green-600">{rp(change)}</span>
+              </div>
+              <p className="text-[10px] font-bold text-green-600 mt-1">Uang ≥ total, otomatis dicatat LUNAS via {dpMethod}.</p>
+            </div>
+          )}
+          {dpActive && (
             <div className="flex justify-between bg-white p-2.5 rounded-xl border border-orange-100 mb-1">
               <span className="text-[10px] font-black text-orange-400 uppercase self-center">Sisa Bayar</span>
               <span className="text-lg font-black text-orange-600">{rp(total - dp)}</span>

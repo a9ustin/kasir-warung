@@ -16,10 +16,16 @@ export function useCart() {
   // ── turunan ──
   const total = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
   const dp = parseInt(dpAmount) || 0;
-  /** DP dianggap berlaku kalau sudah ada pembayaran (bukan "Belum Bayar"). */
-  const dpActive = paymentMethod !== 'Belum Bayar' && dp > 0;
-  /** Yang masih harus dibayar sekarang (total dikurangi DP). */
-  const remainder = dpActive ? Math.max(0, total - dp) : total;
+  const hasPaid = paymentMethod !== 'Belum Bayar' && dp > 0;
+  /** Uang yang dimasukkan >= total: dianggap langsung lunas, selisihnya kembalian. */
+  const dpLunas = hasPaid && total > 0 && dp >= total;
+  /** DP sungguhan (masih ada sisa tagihan). */
+  const dpActive = hasPaid && !dpLunas;
+  const change = dpLunas ? dp - total : 0;
+  /** Yang masih harus dibayar sekarang. */
+  const remainder = dpActive ? total - dp : dpLunas ? 0 : total;
+  /** Metode yang disimpan: kalau uang >= total, jadi lunas via metode "DP via". */
+  const effectivePayment: PaymentMethod = dpLunas ? dpMethod : paymentMethod;
 
   // ── item ──
   const addItem = (item: CartItem) =>
@@ -87,10 +93,7 @@ export function useCart() {
   // ── validasi & payload ──
   const validate = (): string | null => {
     if (!customerName || items.length === 0) return 'Data belum lengkap!';
-    if (paymentMethod !== 'Belum Bayar') {
-      if (paymentMethod === 'DP' && dp <= 0) return 'Isi nominal DP!';
-      if (dp > 0 && dp >= total) return 'DP harus lebih kecil dari total!';
-    }
+    if (paymentMethod === 'DP' && dp <= 0) return 'Isi nominal DP!';
     return null;
   };
 
@@ -111,7 +114,7 @@ export function useCart() {
     paymentMethod, setPaymentMethod, cashGiven, setCashGiven,
     dpAmount, setDpAmount, dpMethod, setDpMethod,
     editingOrderId: editingOrder?.id ?? null,
-    total, dp, dpActive, remainder,
+    total, dp, dpActive, dpLunas, change, remainder, effectivePayment,
     addItem, addCustom, changeQty, setQty, normalizeQty, editItem,
     clear, loadOrder, validate, cleanItems, dpPayload,
   };
