@@ -264,6 +264,7 @@ function printViaHTML(data: PrintData): void {
   .store-info { text-align: center; }
   .divider { border-top: 1px dashed #000; margin: 6px 0; }
   .info-row { margin: 2px 0; }
+  .info-row { margin: 2px 0; }
   .item { margin: 4px 0; }
   .item-name { font-weight: bold; }
   .note { padding-left: 4px; }
@@ -303,7 +304,7 @@ function printViaHTML(data: PrintData): void {
     iframe.contentWindow!.focus();
     iframe.contentWindow!.print();
     setTimeout(() => document.body.removeChild(iframe), 1000);
-  }, 300);
+  }, 300); 
 }
 
 // ============================================================
@@ -337,3 +338,4 @@ export async function printReceipt(
   printViaHTML(data);
   setTimeout(() => onStatus?.(null), 2000);
 }
+
