@@ -11,6 +11,8 @@ export type PrintData = {
   /** DP yang sudah dibayar (opsional). */
   dp_amount?: number;
   dp_method?: string | null;
+  /** Jadwal ambil (opsional). */
+  pickup_at?: string | null;
 };
 
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
@@ -20,6 +22,12 @@ const fmtTanggal = (iso: string) =>
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
+
+const fmtAmbil = (iso: string) => {
+  const d = new Date(iso);
+  const hari = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${hari} ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 // ------------------------------------------------------------
 // Baris ringkasan pembayaran (dipakai ESC/POS & HTML supaya sama)
@@ -119,6 +127,7 @@ export function buildReceipt(data: PrintData): Uint8Array {
   add(`Tgl  : ${fmtTanggal(data.created_at)}\n`);
   add(`Nama : ${data.customer_name}\n`);
   if (data.order_note) add(`Ket  : ${data.order_note}\n`);
+  if (data.pickup_at) add(cmd.BOLD_ON, `Ambil: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
   add(LINE);
 
   for (const item of data.items) {
@@ -264,7 +273,6 @@ function printViaHTML(data: PrintData): void {
   .store-info { text-align: center; }
   .divider { border-top: 1px dashed #000; margin: 6px 0; }
   .info-row { margin: 2px 0; }
-  .info-row { margin: 2px 0; }
   .item { margin: 4px 0; }
   .item-name { font-weight: bold; }
   .note { padding-left: 4px; }
@@ -283,6 +291,7 @@ function printViaHTML(data: PrintData): void {
   <div class="info-row">Tgl  : ${fmtTanggal(data.created_at)}</div>
   <div class="info-row">Nama : ${esc(data.customer_name)}</div>
   ${data.order_note ? `<div class="info-row">Ket  : ${esc(data.order_note)}</div>` : ''}
+  ${data.pickup_at ? `<div class="info-row bold">Ambil: ${fmtAmbil(data.pickup_at)}</div>` : ''}
   <div class="divider"></div>
   ${itemsHTML}
   <div class="divider"></div>
@@ -304,7 +313,7 @@ function printViaHTML(data: PrintData): void {
     iframe.contentWindow!.focus();
     iframe.contentWindow!.print();
     setTimeout(() => document.body.removeChild(iframe), 1000);
-  }, 300); 
+  }, 300);
 }
 
 // ============================================================
@@ -338,4 +347,3 @@ export async function printReceipt(
   printViaHTML(data);
   setTimeout(() => onStatus?.(null), 2000);
 }
-

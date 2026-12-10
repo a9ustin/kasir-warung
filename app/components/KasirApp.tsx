@@ -9,9 +9,11 @@ import { usePrint } from '../hooks/usePrint';
 import { useToast } from '../hooks/useToast';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
+import { fmtPickup } from '../lib/schedule';
 import { orderToPrintData, toPrintItems } from '../lib/receipt';
 import type { MasterSubTab, Order, Tab } from '../types';
 import ConfirmDialog from './ConfirmDialog';
+import ScheduleBanner from './ScheduleBanner';
 import KasirTab from './kasir/KasirTab';
 import MasterTab from './master/MasterTab';
 import Navbar from './Navbar';
@@ -64,6 +66,7 @@ export default function KasirApp() {
       status: 'To Do',
       payment_method: cart.effectivePayment,
       ...cart.dpPayload(),
+      ...cart.pickupPayload(),
     };
     const { error } = cart.editingOrderId
       ? await supabase.from('orders').update(payload).eq('id', cart.editingOrderId)
@@ -79,6 +82,7 @@ export default function KasirApp() {
       created_at: new Date().toISOString(),
       customer_name: cart.customerName,
       payment_method: cart.effectivePayment,
+      pickup_at: cart.pickupAt,
       order_note: cart.orderNote,
       items: toPrintItems(cart.items),
       total: cart.total,
@@ -105,7 +109,8 @@ export default function KasirApp() {
     const dpText = dp > 0
       ? `\nDP: ${rp(dp)}\n*${o.payment_method === 'DP' ? 'Sisa bayar' : 'Sisa (dilunasi)'}: ${rp(remainderOf(o))}*\n`
       : '';
-    navigator.clipboard.writeText(`${lines}\n\n*Total: ${rp(o.total)}*${dpText}\n\n*Terima Kasih!* 🙏`);
+    const ambil = o.pickup_at ? `*Ambil: ${fmtPickup(o.pickup_at)}*\n\n` : '';
+    navigator.clipboard.writeText(`${ambil}${lines}\n\n*Total: ${rp(o.total)}*${dpText}\n\n*Terima Kasih!* 🙏`);
     toast.show('Disalin!');
   };
 
@@ -118,6 +123,8 @@ export default function KasirApp() {
         <Navbar activeTab={activeTab} onSwitch={switchTab} />
 
         <div className="w-full px-4 md:px-8 max-w-7xl mx-auto">
+          {(activeTab === 'KASIR' || activeTab === 'TRACKER') && <ScheduleBanner orders={orders.orders} />}
+
           {activeTab === 'KASIR' && (
             <KasirTab menu={menu} cart={cart} onSubmit={submitOrder} onPrint={printCart} toast={toast.show} />
           )}

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { rp, unitPrice, variantLabel } from '../../lib/format';
 import { dpOf, outstandingOf, paidBreakdown } from '../../lib/payment';
+import { effectiveDate, fmtPickup } from '../../lib/schedule';
 import type { Order } from '../../types';
 
 type Filter = 'Hari Ini' | 'Minggu Ini' | 'Semua';
@@ -9,12 +10,16 @@ type Filter = 'Hari Ini' | 'Minggu Ini' | 'Semua';
 export default function RekapTab({ orders, onPrint }: { orders: Order[]; onPrint: (o: Order) => void }) {
   const [filter, setFilter] = useState<Filter>('Hari Ini');
 
+  // Laporan memakai tanggal AMBIL kalau ada (pesanan terjadwal), kalau tidak tanggal dibuat
   const list = orders.filter(o => {
-    const d = new Date(o.created_at), now = new Date();
+    const d = effectiveDate(o), now = new Date();
     if (filter === 'Hari Ini') return d.toDateString() === now.toDateString();
-    if (filter === 'Minggu Ini') return d >= new Date(now.getTime() - 7 * 86400000);
+    if (filter === 'Minggu Ini') {
+      const endToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      return d >= new Date(now.getTime() - 7 * 86400000) && d <= endToday;
+    }
     return true;
-  });
+  }).sort((a, b) => +effectiveDate(b) - +effectiveDate(a));
 
   // Uang masuk dihitung dari yang benar-benar sudah dibayar (DP ikut dihitung)
   const sum = list.reduce((s, o) => {
@@ -57,7 +62,9 @@ export default function RekapTab({ orders, onPrint }: { orders: Order[]; onPrint
               const dp = dpOf(o);
               return (
                 <tr key={o.id} className="border-b hover:bg-orange-50/30">
-                  <td className="p-4 text-xs font-bold text-gray-400">{new Date(o.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="p-4 text-xs font-bold text-gray-400">{o.pickup_at
+                    ? <span className="text-indigo-600">📅 {fmtPickup(o.pickup_at)}</span>
+                    : new Date(o.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
                   <td className="p-4 relative group cursor-pointer">
                     <span className="font-black text-sm border-b border-dashed border-gray-400">{o.customer_name}</span>
                     <div className="absolute left-4 top-full mt-1 w-60 bg-white border border-gray-200 shadow-xl rounded-2xl p-4 z-50 hidden group-hover:flex flex-col gap-1">

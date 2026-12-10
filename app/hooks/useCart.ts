@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { addDays, fromInputs, toDateInput, toTimeInput } from '../lib/schedule';
 import type { CartItem, Order, OrderType, PaidMethod, PaymentMethod } from '../types';
 
 /** Semua state keranjang kasir: item, pelanggan, pembayaran, DP. */
@@ -12,6 +13,10 @@ export function useCart() {
   const [dpAmount, setDpAmount] = useState('');
   const [dpMethod, setDpMethod] = useState<PaidMethod>('Cash');
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  // jadwal ambil: NOW = pesanan langsung (default), LATER = diambil di waktu tertentu
+  const [scheduleMode, setScheduleMode] = useState<'NOW' | 'LATER'>('NOW');
+  const [pickupDate, setPickupDate] = useState('');
+  const [pickupTime, setPickupTime] = useState('');
 
   // ── turunan ──
   const total = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
@@ -26,6 +31,19 @@ export function useCart() {
   const remainder = dpActive ? total - dp : dpLunas ? 0 : total;
   /** Metode yang disimpan: kalau uang >= total, jadi lunas via metode "DP via". */
   const effectivePayment: PaymentMethod = dpLunas ? dpMethod : paymentMethod;
+
+  const pickupDt = scheduleMode === 'LATER' ? fromInputs(pickupDate, pickupTime) : null;
+  const pickupAt = pickupDt ? pickupDt.toISOString() : null;
+
+  const chooseNow = () => setScheduleMode('NOW');
+  const chooseLater = () => {
+    setScheduleMode('LATER');
+    if (pickupDate && pickupTime) return;
+    const now = new Date();
+    const next = new Date(now); next.setHours(now.getHours() + 1, 0, 0, 0);
+    if (next.getDate() !== now.getDate()) { setPickupDate(toDateInput(addDays(now, 1))); setPickupTime('09:00'); }
+    else { setPickupDate(toDateInput(now)); setPickupTime(toTimeInput(next)); }
+  };
 
   // ── item ──
   const addItem = (item: CartItem) =>
@@ -76,6 +94,7 @@ export function useCart() {
   const clear = () => {
     setItems([]); setCustomerName(''); setOrderNote(''); setPaymentMethod('Belum Bayar');
     setCashGiven(''); setDpAmount(''); setDpMethod('Cash'); setEditingOrder(null);
+    setScheduleMode('NOW'); setPickupDate(''); setPickupTime('');
   };
 
   /** Muat order dari tab Dapur untuk diedit. */
@@ -88,12 +107,21 @@ export function useCart() {
     setDpAmount(o.dp_amount ? String(o.dp_amount) : '');
     setDpMethod(o.dp_method ?? 'Cash');
     setCashGiven('');
+    if (o.pickup_at) {
+      const d = new Date(o.pickup_at);
+      setScheduleMode('LATER'); setPickupDate(toDateInput(d)); setPickupTime(toTimeInput(d));
+    } else { setScheduleMode('NOW'); setPickupDate(''); setPickupTime(''); }
   };
 
   // ── validasi & payload ──
   const validate = (): string | null => {
     if (!customerName || items.length === 0) return 'Data belum lengkap!';
     if (paymentMethod === 'DP' && dp <= 0) return 'Isi nominal DP!';
+    if (scheduleMode === 'LATER') {
+      if (!pickupDt) return 'Isi tanggal & jam ambil!';
+      const orig = editingOrder?.pickup_at ? new Date(editingOrder.pickup_at).getTime() : null;
+      if (pickupDt.getTime() !== orig && pickupDt.getTime() < Date.now() - 5 * 60000) return 'Waktu ambil sudah lewat!';
+    }
     return null;
   };
 
@@ -109,6 +137,9 @@ export function useCart() {
     return hadDp ? { dp_amount: 0, dp_method: null } : {};
   };
 
+  /** Kolom jadwal untuk Supabase. Hanya dikirim kalau perlu (aman walau kolom belum dibuat). */
+  const pickupPayload = () => (pickupAt ? { pickup_at: pickupAt } : editingOrder?.pickup_at ? { pickup_at: null } : {});
+
   return {
     items, customerName, setCustomerName, orderNote, setOrderNote,
     paymentMethod, setPaymentMethod, cashGiven, setCashGiven,
@@ -116,6 +147,7 @@ export function useCart() {
     editingOrderId: editingOrder?.id ?? null,
     total, dp, dpActive, dpLunas, change, remainder, effectivePayment,
     addItem, addCustom, changeQty, setQty, normalizeQty, editItem,
+    scheduleMode, chooseNow, chooseLater, pickupDate, setPickupDate, pickupTime, setPickupTime, pickupAt, pickupPayload,
     clear, loadOrder, validate, cleanItems, dpPayload,
   };
 }

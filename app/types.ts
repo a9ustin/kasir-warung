@@ -24,6 +24,8 @@ export type Order = {
   /** DP dibayar pakai apa. */
   dp_method?: PaidMethod | null;
   created_at: string;
+  /** Kapan pesanan diambil / dibutuhkan. null = pesanan langsung (sekarang). */
+  pickup_at?: string | null;
 };
 
 export type Tab = 'KASIR' | 'TRACKER' | 'REKAP' | 'MASTER';

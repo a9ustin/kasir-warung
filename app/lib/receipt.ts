@@ -27,6 +27,7 @@ export function orderToPrintData(order: Order, cashGiven = 0): PrintData {
     items: toPrintItems(order.items),
     total: order.total,
     cash_given: cashGiven,
+    pickup_at: order.pickup_at ?? null,
     ...(dp > 0 ? { dp_amount: dp, dp_method: order.dp_method ?? 'Cash' } : {}),
   };
 }

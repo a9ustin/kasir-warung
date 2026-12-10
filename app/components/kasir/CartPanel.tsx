@@ -5,6 +5,7 @@ import ModernInput from '../ModernInput';
 import CartItemRow from './CartItemRow';
 import CustomItemForm from './CustomItemForm';
 import PaymentBox from './PaymentBox';
+import ScheduleBox from './ScheduleBox';
 
 export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdit, onSubmit, onPrint, toast }: {
   cart: CartApi; mobileOpen: boolean; onCloseMobile: () => void;
@@ -22,7 +23,8 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
           </div>
         </div>
         <ModernInput placeholder="Nama Pelanggan" className="mb-2 text-sm" value={cart.customerName} onChange={e => cart.setCustomerName(e.target.value)} />
-        <ModernInput placeholder="Catatan (Meja, dll)" className="mb-4 text-sm" value={cart.orderNote} onChange={e => cart.setOrderNote(e.target.value)} />
+        <ModernInput placeholder="Catatan (Meja, dll)" className="mb-3 text-sm" value={cart.orderNote} onChange={e => cart.setOrderNote(e.target.value)} />
+        <ScheduleBox cart={cart} />
 
         <div className="flex flex-col gap-2 mb-4 max-h-[35vh] overflow-y-auto pr-1">
           {items.length === 0 && <p className="text-center text-gray-400 py-8 border-2 border-dashed rounded-2xl text-sm">Keranjang kosong</p>}

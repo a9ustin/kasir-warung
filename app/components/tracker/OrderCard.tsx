@@ -2,10 +2,12 @@
 import { useState } from 'react';
 import { rp, unitPrice, variantLabel } from '../../lib/format';
 import { dpOf, remainderOf } from '../../lib/payment';
+import { fmtPickup, relativeLabel } from '../../lib/schedule';
 import { PAID_METHODS, type Order, type PaymentMethod } from '../../types';
 
-export default function OrderCard({ order: o, onPrint, onEdit, onDelete, onStatus, onPayment, onToggleItem, onCopy }: {
+export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, onStatus, onPayment, onToggleItem, onCopy }: {
   order: Order;
+  now: Date;
   onPrint: (o: Order, cashGiven: string) => void;
   onEdit: (o: Order) => void;
   onDelete: (id: string) => void;
@@ -33,6 +35,15 @@ export default function OrderCard({ order: o, onPrint, onEdit, onDelete, onStatu
           <button onClick={() => onCopy(o)} className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-lg font-black border border-green-200">📋 WA</button>
         </div>
       </div>
+
+      {o.pickup_at && (() => {
+        const r = relativeLabel(o.pickup_at, now);
+        return (
+          <div className={`mb-3 px-3 py-2 rounded-xl border text-xs font-black ${r.urgent ? 'bg-red-50 text-red-600 border-red-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
+            📅 Ambil {fmtPickup(o.pickup_at)} · {r.text}
+          </div>
+        );
+      })()}
 
       <select value={o.payment_method} onChange={e => onPayment(o.id, e.target.value as PaymentMethod)}
         className={`text-[10px] font-bold p-1.5 rounded-lg border mb-3 outline-none ${o.payment_method === 'Belum Bayar' ? 'bg-red-50 text-red-600 border-red-200' : isDP ? 'bg-yellow-50 text-yellow-700 border-yellow-300' : 'bg-green-50 text-green-700 border-green-200'}`}>
