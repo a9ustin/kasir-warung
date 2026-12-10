@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Kasir Kedai Bu Sabar",
   description: "Aplikasi Kasir Kedai Bu Sabar",
-  applicationName: "Kasir KBS",
-  appleWebApp: { capable: true, title: "Kasir KBS", statusBarStyle: "default" },
+  applicationName: "Kasir Kedai Bu Sabar",
+  appleWebApp: { capable: true, title: "Kasir Kedai Bu Sabar", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
