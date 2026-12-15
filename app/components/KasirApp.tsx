@@ -12,6 +12,7 @@ import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
 import { orderToPrintData, toPrintItems } from '../lib/receipt';
 import type { MasterSubTab, Order, Tab } from '../types';
+import CardSheet from './CardSheet';
 import ConfirmDialog from './ConfirmDialog';
 import ScheduleBanner from './ScheduleBanner';
 import KasirTab from './kasir/KasirTab';
@@ -27,6 +28,7 @@ export default function KasirApp() {
   const [activeTab, setActiveTab] = useState<Tab>('KASIR');
   const [masterSubTab, setMasterSubTab] = useState<MasterSubTab>('MENU');
   const [mounted, setMounted] = useState(false);
+  const [cardsOpen, setCardsOpen] = useState(false);
 
   const toast = useToast();
   const { dialog, confirm, close } = useConfirm();
@@ -118,9 +120,11 @@ export default function KasirApp() {
   return (
     <>
       <ConfirmDialog dialog={dialog} onClose={close} />
+      <CardSheet open={cardsOpen} onClose={() => setCardsOpen(false)} onPrint={printer.printCard}
+        autoReview={printer.autoReview} onAutoReview={printer.setAutoReview} />
 
       <div className="min-h-screen bg-[#FAF9F6] text-gray-900 font-sans pb-10">
-        <Navbar activeTab={activeTab} onSwitch={switchTab} />
+        <Navbar activeTab={activeTab} onSwitch={switchTab} onOpenCards={() => setCardsOpen(true)} />
 
         <div className="w-full px-4 md:px-8 max-w-7xl mx-auto">
           {(activeTab === 'KASIR' || activeTab === 'TRACKER') && <ScheduleBanner orders={orders.orders} />}

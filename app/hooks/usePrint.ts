@@ -1,18 +1,44 @@
 'use client';
-import { useCallback, useRef, useState } from 'react';
-import { printReceipt, type PrintData } from '../lib/escpos-print';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { buildCardJob, type CardKind } from '../lib/cards';
+import { printCards, printReceipt, type PrintData } from '../lib/escpos-print';
+
+const AUTO_KEY = 'autoReviewCard';
 
 export function usePrint() {
   const [status, setStatus] = useState<string | null>(null);
+  /** Cetak kartu ulasan otomatis di bawah nota. */
+  const [autoReview, setAutoReviewState] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const print = useCallback((data: PrintData) => {
-    return printReceipt(data, msg => {
-      clearTimeout(timer.current);
-      setStatus(msg);
-      if (msg) timer.current = setTimeout(() => setStatus(null), 3000);
-    });
+  useEffect(() => { setAutoReviewState(localStorage.getItem(AUTO_KEY) === '1'); }, []);
+  const setAutoReview = (on: boolean) => {
+    setAutoReviewState(on);
+    localStorage.setItem(AUTO_KEY, on ? '1' : '0');
+  };
+
+  const onStatus = useCallback((msg: string | null) => {
+    clearTimeout(timer.current);
+    setStatus(msg);
+    if (msg) timer.current = setTimeout(() => setStatus(null), 3000);
   }, []);
 
-  return { status, print };
+  const print = useCallback(async (data: PrintData) => {
+    let extras;
+    if (autoReview) {
+      try { extras = await buildCardJob('review'); } catch (e) { console.error(e); }
+    }
+    return printReceipt(data, onStatus, extras);
+  }, [autoReview, onStatus]);
+
+  const printCard = useCallback(async (kind: CardKind) => {
+    try {
+      return await printCards(await buildCardJob(kind), onStatus);
+    } catch (e) {
+      console.error(e);
+      onStatus('Gagal menyiapkan kartu ❌');
+    }
+  }, [onStatus]);
+
+  return { status, print, printCard, autoReview, setAutoReview };
 }

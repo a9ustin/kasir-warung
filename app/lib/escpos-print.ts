@@ -222,6 +222,33 @@ async function writeInChunks(char: BluetoothRemoteGATTCharacteristic, data: Uint
   }
 }
 
+/** Tambahan yang dicetak setelah nota (mis. kartu ulasan): bytes untuk Bluetooth, HTML untuk laptop. */
+export type PrintExtras = { escpos: Uint8Array; html: string };
+
+const concat = (a: Uint8Array, b?: Uint8Array) => {
+  if (!b) return a;
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a); out.set(b, a.length);
+  return out;
+};
+
+async function sendBluetooth(data: Uint8Array, onStatus?: (msg: string | null) => void) {
+  try {
+    onStatus?.('Pilih printer di popup...');
+    const char = await getCharacteristic();
+    onStatus?.('Mengirim ke printer...');
+    await writeInChunks(char, data);
+    onStatus?.('Print berhasil! ✅');
+  } catch (err: unknown) {
+    const e = err as { name?: string; message?: string };
+    if (e?.name === 'AbortError') { onStatus?.('Dibatalkan.'); return; }
+    onStatus?.(`Gagal: ${e?.message ?? 'Unknown error'} ❌`);
+  }
+}
+
+const canBluetoothPrint = () =>
+  typeof navigator !== 'undefined' && /Android|iPhone|iPad/i.test(navigator.userAgent) && 'bluetooth' in navigator;
+
 // ============================================================
 // Print via window.print() — Laptop / USB
 // Inject iframe tersembunyi berisi HTML struk, print, lalu hapus
@@ -229,7 +256,7 @@ async function writeInChunks(char: BluetoothRemoteGATTCharacteristic, data: Uint
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function printViaHTML(data: PrintData): void {
+function printViaHTML(data: PrintData, extraHtml = ''): void {
   const itemsHTML = data.items.map(item => {
     const qty = Number(item.qty) || 1;
     const noteHTML = item.note ? `<div class="note">*${esc(item.note)}*</div>` : '';
@@ -299,9 +326,15 @@ function printViaHTML(data: PrintData): void {
   ${rowsHTML}
   ${belumLunas}
   <div class="footer">Terima Kasih!</div>
+  ${extraHtml}
 </body>
 </html>`;
 
+  printHTMLDocument(html);
+}
+
+/** Cetak dokumen HTML lewat iframe tersembunyi (laptop / printer USB). */
+export function printHTMLDocument(html: string): void {
   const iframe = document.createElement('iframe');
   iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:58mm;height:0;border:none;';
   document.body.appendChild(iframe);
@@ -313,7 +346,7 @@ function printViaHTML(data: PrintData): void {
     iframe.contentWindow!.focus();
     iframe.contentWindow!.print();
     setTimeout(() => document.body.removeChild(iframe), 1000);
-  }, 300);
+  }, 600);
 }
 
 // ============================================================
@@ -321,29 +354,28 @@ function printViaHTML(data: PrintData): void {
 // ============================================================
 export async function printReceipt(
   data: PrintData,
-  onStatus?: (msg: string | null) => void
+  onStatus?: (msg: string | null) => void,
+  extras?: PrintExtras
 ): Promise<void> {
-  const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const hasBluetooth = typeof navigator !== 'undefined' && 'bluetooth' in navigator;
-
-  // HP Android → pakai Bluetooth
-  if (isMobile && hasBluetooth) {
-    try {
-      onStatus?.('Pilih printer di popup...');
-      const char = await getCharacteristic();
-      onStatus?.('Mengirim ke printer...');
-      await writeInChunks(char, buildReceipt(data));
-      onStatus?.('Print berhasil! ✅');
-    } catch (err: unknown) {
-      const e = err as { name?: string; message?: string };
-      if (e?.name === 'AbortError') { onStatus?.('Dibatalkan.'); return; }
-      onStatus?.(`Gagal: ${e?.message ?? 'Unknown error'} ❌`);
-    }
+  // HP Android → pakai Bluetooth (nota lalu potong, lalu kartu tambahan kalau ada)
+  if (canBluetoothPrint()) {
+    await sendBluetooth(concat(buildReceipt(data), extras?.escpos), onStatus);
     return;
   }
 
   // Laptop → pakai iframe print (USB printer via Windows driver)
   onStatus?.('Membuka dialog print...');
-  printViaHTML(data);
+  printViaHTML(data, extras?.html);
+  setTimeout(() => onStatus?.(null), 2000);
+}
+
+/** Cetak kartu saja (kontak / ulasan). */
+export async function printCards(job: PrintExtras, onStatus?: (msg: string | null) => void): Promise<void> {
+  if (canBluetoothPrint()) {
+    await sendBluetooth(job.escpos, onStatus);
+    return;
+  }
+  onStatus?.('Membuka dialog print...');
+  printHTMLDocument(`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>*{margin:0;padding:0}body{width:58mm;background:#fff}@page{margin:0;size:58mm auto}</style></head><body>${job.html}</body></html>`);
   setTimeout(() => onStatus?.(null), 2000);
 }

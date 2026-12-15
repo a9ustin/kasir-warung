@@ -7,7 +7,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'MASTER', label: '⚙️ Menu' },
 ];
 
-export default function Navbar({ activeTab, onSwitch }: { activeTab: Tab; onSwitch: (t: Tab) => void }) {
+export default function Navbar({ activeTab, onSwitch, onOpenCards }: { activeTab: Tab; onSwitch: (t: Tab) => void; onOpenCards: () => void }) {
   return (
     <div className="bg-white/90 backdrop-blur-md sticky top-0 z-40 px-4 py-3 border-b border-gray-100 shadow-sm">
       <div className="flex items-center justify-between gap-3 max-w-7xl mx-auto">
@@ -21,6 +21,7 @@ export default function Navbar({ activeTab, onSwitch }: { activeTab: Tab; onSwit
             </button>
           ))}
         </div>
+        <button onClick={onOpenCards} title="Cetak kartu kontak / ulasan" aria-label="Cetak kartu" className="shrink-0 w-10 h-10 rounded-2xl bg-gray-100 hover:bg-gray-200 text-lg flex items-center justify-center">🎴</button>
       </div>
     </div>
   );
