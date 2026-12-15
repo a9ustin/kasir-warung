@@ -189,6 +189,14 @@ export function renderReviewCard(d: Deps): Cv {
   return out;
 }
 
+/** Tambah ruang putih di atas/bawah supaya potongan/sobekan tidak mengenai garis kartu. */
+export function padCanvas(d: Deps, src: Cv, top: number, bottom: number): Cv {
+  const out = d.makeCanvas(src.width, src.height + top + bottom);
+  const o = begin(out);
+  o.drawImage(src as unknown as CanvasImageSource, 0, top);
+  return out;
+}
+
 /** Putar 90 derajat searah jarum jam (untuk kartu mendatar: dicetak memanjang di kertas). */
 export function rotateCW(d: Deps, src: Cv): Cv {
   const out = d.makeCanvas(src.height, src.width);

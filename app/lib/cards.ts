@@ -1,4 +1,4 @@
-import { renderContactCard, renderReviewCard, rotateCW, type Cv, type Deps } from './card-render';
+import { padCanvas, renderContactCard, renderReviewCard, rotateCW, type Cv, type Deps } from './card-render';
 import { canvasToEscpos } from './raster';
 
 export type CardKind = 'contact' | 'review' | 'both';
@@ -32,8 +32,10 @@ export async function renderPreviews() {
 export async function buildCardJob(kind: CardKind): Promise<CardJob> {
   const d = await deps();
   const canvases: Cv[] = [];
-  if (kind === 'contact' || kind === 'both') canvases.push(rotateCW(d, renderContactCard(d)));
-  if (kind === 'review' || kind === 'both') canvases.push(renderReviewCard(d));
+  // ruang putih ±3 mm di atas dan ±8 mm di bawah, supaya potongan jatuh di luar garis kartu
+  const pad = (c: Cv) => padCanvas(d, c, 24, 64);
+  if (kind === 'contact' || kind === 'both') canvases.push(pad(rotateCW(d, renderContactCard(d))));
+  if (kind === 'review' || kind === 'both') canvases.push(pad(renderReviewCard(d)));
 
   const bytes = canvases.map(c => canvasToEscpos(c));
   const escpos = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0));
