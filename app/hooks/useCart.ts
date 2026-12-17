@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { addDays, fromInputs, toDateInput, toTimeInput } from '../lib/schedule';
-import type { CartItem, Order, OrderType, PaidMethod, PaymentMethod } from '../types';
+import { makeCartKey } from '../lib/format';
+import type { CartItem, Order, OrderType, PaidMethod, PaymentMethod, ServiceMode } from '../types';
 
 /** Semua state keranjang kasir: item, pelanggan, pembayaran, DP. */
 export function useCart() {
@@ -18,13 +19,15 @@ export function useCart() {
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
   // pengantaran: alamat & ongkir boleh kosong
-  const [isDelivery, setIsDelivery] = useState(false);
+  const [serviceMode, setServiceModeState] = useState<ServiceMode>('PICKUP');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [deliveryFee, setDeliveryFee] = useState('');
 
   // ── turunan ──
   const subtotal = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
   /** Ongkir hanya dihitung kalau pesanan diantar. */
+  const isDelivery = serviceMode === 'DELIVERY';
+  const isDineIn = serviceMode === 'DINE';
   const fee = isDelivery ? Math.max(parseInt(deliveryFee) || 0, 0) : 0;
   const total = subtotal + fee;
   const dp = parseInt(dpAmount) || 0;
@@ -51,6 +54,20 @@ export function useCart() {
     if (next.getDate() !== now.getDate()) { setPickupDate(toDateInput(addDays(now, 1))); setPickupTime('09:00'); }
     else { setPickupDate(toDateInput(now)); setPickupTime(toTimeInput(next)); }
   };
+
+  /** Pilih Dine In / Delivery / Pick Up. Tipe tiap item ikut disesuaikan (Dine In ↔ Take Away). */
+  const setServiceMode = (m: ServiceMode) => {
+    setServiceModeState(m);
+    if (m === 'DINE') setScheduleMode('NOW');
+    const type: OrderType = m === 'DINE' ? 'Dine In' : 'Take Away';
+    setItems(prev => prev.map(c => {
+      if (c.orderType === type) return c;
+      const plain = !c.isCustom && !c.isEdited && !c.cartKey.includes('__edit-');
+      return { ...c, orderType: type, cartKey: plain ? makeCartKey(c.id, type, c.selectedVariants) : c.cartKey };
+    }));
+  };
+  /** Tipe item bawaan untuk menu yang baru ditambahkan. */
+  const defaultOrderType: OrderType = isDineIn ? 'Dine In' : 'Take Away';
 
   // ── item ──
   const addItem = (item: CartItem) =>
@@ -102,7 +119,7 @@ export function useCart() {
     setItems([]); setCustomerName(''); setOrderNote(''); setPaymentMethod('Belum Bayar');
     setCashGiven(''); setDpAmount(''); setDpMethod('Cash'); setEditingOrder(null);
     setScheduleMode('NOW'); setPickupDate(''); setPickupTime('');
-    setIsDelivery(false); setDeliveryAddress(''); setDeliveryFee('');
+    setServiceModeState('PICKUP'); setDeliveryAddress(''); setDeliveryFee('');
   };
 
   /** Muat order dari tab Dapur untuk diedit. */
@@ -115,7 +132,7 @@ export function useCart() {
     setDpAmount(o.dp_amount ? String(o.dp_amount) : '');
     setDpMethod(o.dp_method ?? 'Cash');
     setCashGiven('');
-    setIsDelivery(!!o.is_delivery);
+    setServiceModeState(o.is_dine_in ? 'DINE' : o.is_delivery ? 'DELIVERY' : 'PICKUP');
     setDeliveryAddress(o.delivery_address ?? '');
     setDeliveryFee(o.delivery_fee ? String(o.delivery_fee) : '');
     if (o.pickup_at) {
@@ -152,10 +169,12 @@ export function useCart() {
   const pickupPayload = () => (pickupAt ? { pickup_at: pickupAt } : editingOrder?.pickup_at ? { pickup_at: null } : {});
 
   /** Kolom antar untuk Supabase. Hanya dikirim kalau perlu (aman walau kolomnya belum dibuat). */
-  const deliveryPayload = () => {
-    if (isDelivery) return { is_delivery: true, delivery_address: deliveryAddress.trim() || null, delivery_fee: fee };
-    return editingOrder?.is_delivery ? { is_delivery: false, delivery_address: null, delivery_fee: 0 } : {};
-  };
+  const deliveryPayload = () => ({
+    ...(isDelivery
+      ? { is_delivery: true, delivery_address: deliveryAddress.trim() || null, delivery_fee: fee }
+      : editingOrder?.is_delivery ? { is_delivery: false, delivery_address: null, delivery_fee: 0 } : {}),
+    ...(isDineIn ? { is_dine_in: true } : editingOrder?.is_dine_in ? { is_dine_in: false } : {}),
+  });
 
   return {
     items, customerName, setCustomerName, orderNote, setOrderNote,
@@ -165,7 +184,8 @@ export function useCart() {
     subtotal, fee, total, dp, dpActive, dpLunas, change, remainder, effectivePayment,
     addItem, addCustom, changeQty, setQty, normalizeQty, editItem,
     scheduleMode, chooseNow, chooseLater, pickupDate, setPickupDate, pickupTime, setPickupTime, pickupAt, pickupPayload,
-    isDelivery, setIsDelivery, deliveryAddress, setDeliveryAddress, deliveryFee, setDeliveryFee, deliveryPayload,
+    serviceMode, setServiceMode, isDelivery, isDineIn, defaultOrderType, editingQueueNo: editingOrder?.queue_no ?? null,
+    deliveryAddress, setDeliveryAddress, deliveryFee, setDeliveryFee, deliveryPayload,
     clear, loadOrder, validate, cleanItems, dpPayload,
   };
 }

@@ -8,8 +8,8 @@ import CartPanel from './CartPanel';
 import MenuGrid from './MenuGrid';
 import VariantModal from './VariantModal';
 
-export default function KasirTab({ menu, cart, onSubmit, onPrint, toast }: {
-  menu: MenuData; cart: CartApi; onSubmit: () => void; onPrint: () => void; toast: (m: string) => void;
+export default function KasirTab({ menu, cart, queueNo, onSubmit, onPrint, toast }: {
+  menu: MenuData; cart: CartApi; queueNo: number; onSubmit: () => void; onPrint: () => void; toast: (m: string) => void;
 }) {
   const [variantModal, setVariantModal] = useState<MenuItem | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -17,16 +17,16 @@ export default function KasirTab({ menu, cart, onSubmit, onPrint, toast }: {
   return (
     <>
       {variantModal && (
-        <VariantModal menu={variantModal} groups={menu.variantGroups} options={menu.variantOptions}
+        <VariantModal menu={variantModal} defaultOrderType={cart.defaultOrderType} groups={menu.variantGroups} options={menu.variantOptions}
           menuGroupIds={menu.menuVariantGroups.filter(mvg => mvg.menu_id === variantModal.id).map(mvg => mvg.group_id)}
           onAdd={item => { cart.addItem(item); toast('Masuk keranjang! 🛒'); }}
           onClose={() => setVariantModal(null)} />
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start pb-28 xl:pb-6 pt-5">
-        <MenuGrid menuList={menu.menuList} menuVariantGroups={menu.menuVariantGroups} onPick={setVariantModal} />
+        <MenuGrid menuList={menu.menuList} menuVariantGroups={menu.menuVariantGroups} onPick={setVariantModal} onSoldOut={() => toast('Menu ini sedang habis')} />
 
-        <CartPanel cart={cart} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)}
+        <CartPanel cart={cart} queueNo={queueNo} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)}
           onCancelEdit={() => { cart.clear(); setMobileOpen(false); }}
           onSubmit={onSubmit} onPrint={onPrint} toast={toast} />
 

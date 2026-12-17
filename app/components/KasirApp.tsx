@@ -5,15 +5,19 @@ import { useCart } from '../hooks/useCart';
 import { useConfirm } from '../hooks/useConfirm';
 import { useMenuData } from '../hooks/useMenuData';
 import { useOrders } from '../hooks/useOrders';
+import { useOutbox } from '../hooks/useOutbox';
 import { usePrint } from '../hooks/usePrint';
 import { useToast } from '../hooks/useToast';
 import { rememberAddress } from '../lib/delivery';
+import { isNetworkError, saveOrder } from '../lib/orders-api';
+import { nextQueueNo } from '../lib/queue';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
 import { orderToPrintData, toPrintItems } from '../lib/receipt';
-import type { MasterSubTab, Order, Tab } from '../types';
+import type { MasterSubTab, Order, PaymentMethod, Tab } from '../types';
 import CardSheet from './CardSheet';
+import SyncBanner from './SyncBanner';
 import ConfirmDialog from './ConfirmDialog';
 import ScheduleBanner from './ScheduleBanner';
 import KasirTab from './kasir/KasirTab';
@@ -37,6 +41,23 @@ export default function KasirApp() {
   const cart = useCart();
   const menu = useMenuData();
   const orders = useOrders();
+  const outbox = useOutbox(() => orders.fetchOrders());
+
+  // Pesanan dibatalkan tidak ikut dihitung; ditampilkan terpisah di tab Dapur
+  const live = orders.orders.filter(o => !o.cancelled_at);
+  const cancelled = orders.orders.filter(o => o.cancelled_at);
+  const failMsg = () => toast.show(navigator.onLine ? 'Gagal tersimpan ❌ Coba lagi.' : 'Sedang offline ❌');
+
+  // Nomor antrean berikutnya (hari ambil kalau terjadwal). Saat edit, nomor lama dipertahankan.
+  const queueNo = cart.editingQueueNo ?? nextQueueNo(
+    orders.orders,
+    outbox.pending.map(p => ({
+      queue_no: p.payload.queue_no as number | undefined,
+      pickup_at: p.payload.pickup_at as string | null | undefined,
+      created_at: String(p.payload.created_at ?? p.queuedAt),
+    })),
+    cart.pickupAt ? new Date(cart.pickupAt) : new Date(),
+  );
 
   // Ingat tab terakhir (dibaca setelah mount supaya tidak bentrok dengan SSR)
   useEffect(() => {
@@ -61,7 +82,8 @@ export default function KasirApp() {
   const submitOrder = async () => {
     const err = cart.validate();
     if (err) return toast.show(err);
-    const payload = {
+    const editId = cart.editingOrderId;
+    const payload: Record<string, unknown> = {
       customer_name: cart.customerName,
       order_note: cart.orderNote,
       items: cart.cleanItems(),
@@ -71,13 +93,28 @@ export default function KasirApp() {
       ...cart.dpPayload(),
       ...cart.pickupPayload(),
       ...cart.deliveryPayload(),
+      ...(editId ? {} : { queue_no: queueNo }),
     };
-    const { error } = cart.editingOrderId
-      ? await supabase.from('orders').update(payload).eq('id', cart.editingOrderId)
-      : await supabase.from('orders').insert([payload]);
-    if (error) { console.error(error); return toast.show('Gagal proses!'); }
+
+    if (editId && !navigator.onLine) return toast.show('Sedang offline. Edit pesanan belum bisa disimpan.');
+
+    const res = navigator.onLine ? await saveOrder(payload, editId) : { error: new Error('offline'), dropped: [] as string[] };
+    if (res.error) {
+      // Pesanan baru + tidak ada internet → simpan di HP, terkirim otomatis nanti
+      if (!editId && isNetworkError(res.error)) {
+        outbox.enqueue(payload, cart.customerName, cart.total);
+        if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
+        cart.clear(); switchTab('TRACKER');
+        return toast.show('Offline: pesanan disimpan di HP & terkirim otomatis nanti 📡');
+      }
+      console.error(res.error);
+      return toast.show('Gagal proses!');
+    }
     if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
-    cart.clear(); switchTab('TRACKER'); toast.show('Dikirim ke dapur! 🍳');
+    cart.clear(); switchTab('TRACKER');
+    toast.show(res.dropped.length
+      ? `Tersimpan, tapi kolom ${res.dropped.join(', ')} belum ada. Jalankan SQL terbaru di Supabase.`
+      : 'Dikirim ke dapur! 🍳');
   };
 
   // ── Print ──
@@ -88,6 +125,8 @@ export default function KasirApp() {
       customer_name: cart.customerName,
       payment_method: cart.effectivePayment,
       pickup_at: cart.pickupAt,
+      queue_no: queueNo,
+      ...(cart.isDineIn ? { is_dine_in: true } : {}),
       ...(cart.isDelivery ? { is_delivery: true, delivery_address: cart.deliveryAddress.trim() || null, delivery_fee: cart.fee } : {}),
       order_note: cart.orderNote,
       items: toPrintItems(cart.items),
@@ -100,11 +139,20 @@ export default function KasirApp() {
 
   // ── Dapur ──
   const editOrder = (o: Order) => { cart.loadOrder(o); switchTab('KASIR'); };
-  const cancelOrder = (id: string) => confirm('Batalkan pesanan ini?', async () => {
-    await orders.deleteOrder(id); toast.show('Dibatalkan ❌');
+  const cancelOrder = (id: string) => confirm('Batalkan pesanan ini? Tidak dihitung ke laporan, tapi bisa dipulihkan dari bagian "Dibatalkan".', async () => {
+    if (await orders.cancelOrder(id)) toast.show('Dibatalkan ❌'); else failMsg();
   });
+  const restoreOrder = async (id: string) => {
+    if (await orders.restoreOrder(id)) toast.show('Dipulihkan ✅'); else failMsg();
+  };
+  const setStatus = async (id: string, s: Order['status']) => { if (!(await orders.updateStatus(id, s))) failMsg(); };
+  const setPayment = async (id: string, p: PaymentMethod) => { if (!(await orders.updatePayment(id, p))) failMsg(); };
+  const logout = () => {
+    if (outbox.pending.length > 0) return toast.show('Masih ada pesanan belum terkirim. Tunggu terkirim dulu.');
+    confirm('Keluar dari akun? Kamu harus login lagi nanti.', () => { supabase.auth.signOut(); });
+  };
   const toggleItem = async (orderId: string, idx: number) => {
-    if (!(await orders.toggleItemDone(orderId, idx))) toast.show('Gagal update ❌');
+    if (!(await orders.toggleItemDone(orderId, idx))) failMsg();
   };
   const copyWA = (o: Order) => {
     const dp = dpOf(o);
@@ -116,9 +164,7 @@ export default function KasirApp() {
       ? `\nDP: ${rp(dp)}\n*${o.payment_method === 'DP' ? 'Sisa bayar' : 'Sisa (dilunasi)'}: ${rp(remainderOf(o))}*\n`
       : '';
     const fee = o.is_delivery ? Number(o.delivery_fee) || 0 : 0;
-    const antar = o.is_delivery ? `*Diantar${o.delivery_address ? ` ke: ${o.delivery_address}` : ''}*\n` : '';
-    const waktu = o.pickup_at ? `*${o.is_delivery ? 'Antar' : 'Ambil'}: ${fmtPickup(o.pickup_at)}*\n` : '';
-    const ambil = antar || waktu ? `${antar}${waktu}\n` : '';
+    const ambil = o.pickup_at ? `*${o.is_delivery ? 'Antar' : 'Ambil'}: ${fmtPickup(o.pickup_at)}*\n\n` : '';
     const feeText = fee > 0 ? `\nOngkir: ${rp(fee)}` : '';
     navigator.clipboard.writeText(`${ambil}${lines}${feeText}\n\n*Total: ${rp(o.total)}*${dpText}\n\n*Terima Kasih!* 🙏`);
     toast.show('Disalin!');
@@ -133,25 +179,31 @@ export default function KasirApp() {
 
       <div className="min-h-screen bg-[#FAF9F6] text-gray-900 font-sans pb-10">
         <Navbar activeTab={activeTab} onSwitch={switchTab} onOpenCards={() => setCardsOpen(true)} />
+        <SyncBanner online={outbox.online} pending={outbox.pending} onFlush={outbox.flush} />
 
         <div className="w-full px-4 md:px-8 max-w-7xl mx-auto">
-          {(activeTab === 'KASIR' || activeTab === 'TRACKER') && <ScheduleBanner orders={orders.orders} />}
+          {(activeTab === 'KASIR' || activeTab === 'TRACKER') && <ScheduleBanner orders={live} />}
 
           {activeTab === 'KASIR' && (
-            <KasirTab menu={menu} cart={cart} onSubmit={submitOrder} onPrint={printCart} toast={toast.show} />
+            <KasirTab menu={menu} cart={cart} queueNo={queueNo} onSubmit={submitOrder} onPrint={printCart} toast={toast.show} />
           )}
 
           {activeTab === 'TRACKER' && (
-            <TrackerTab orders={orders.orders}
+            <TrackerTab orders={live} cancelled={cancelled} onRestore={restoreOrder}
               onPrint={printOrder} onEdit={editOrder} onDelete={cancelOrder}
-              onStatus={orders.updateStatus} onPayment={orders.updatePayment}
+              onStatus={setStatus} onPayment={setPayment}
               onToggleItem={toggleItem} onCopy={copyWA} />
           )}
 
-          {activeTab === 'REKAP' && <RekapTab orders={orders.orders} onPrint={o => printOrder(o)} />}
+          {activeTab === 'REKAP' && <RekapTab orders={orders.orders} onPrint={o => printOrder(o)} toast={toast.show} confirm={confirm} />}
 
           {activeTab === 'MASTER' && (
-            <MasterTab subTab={masterSubTab} onSubTab={switchMasterSubTab} data={menu} toast={toast.show} confirm={confirm} />
+            <>
+              <MasterTab subTab={masterSubTab} onSubTab={switchMasterSubTab} data={menu} toast={toast.show} confirm={confirm} />
+              <div className="mt-8 pt-5 border-t flex justify-end">
+                <button onClick={logout} className="text-xs font-black text-gray-500 bg-gray-100 hover:bg-gray-200 px-4 py-2.5 rounded-xl">🔒 Keluar akun</button>
+              </div>
+            </>
           )}
         </div>
 

@@ -1,4 +1,4 @@
-export type MenuItem = { id: string; name: string; price: number; category: string };
+export type MenuItem = { id: string; name: string; price: number; category: string; is_sold_out?: boolean | null };
 export type VariantGroup = { id: string; name: string; is_required: boolean };
 export type VariantOption = { id: string; group_id: string; option_name: string; price_add: number };
 export type MenuVariantGroup = { id: string; menu_id: string; group_id: string };
@@ -31,6 +31,20 @@ export type Order = {
   delivery_address?: string | null;
   /** Ongkir (sudah termasuk di `total`). 0 / kosong = gratis. */
   delivery_fee?: number | null;
+  /** Makan di tempat. */
+  is_dine_in?: boolean | null;
+  /** Nomor antrean per hari (hari ambil, atau hari dibuat). */
+  queue_no?: number | null;
+  /** Terisi = pesanan dibatalkan (tetap tersimpan, tidak dihitung ke laporan). */
+  cancelled_at?: string | null;
+};
+
+export type ServiceMode = 'DINE' | 'DELIVERY' | 'PICKUP';
+
+export type Expense = { id: string; spent_at: string; name: string; amount: number; paid_with: 'Cash' | 'Lainnya'; note?: string | null };
+export type CashClosing = {
+  id: string; closed_at: string; opening_cash: number; cash_in: number; cash_out: number;
+  expected_cash: number; counted_cash: number; difference: number; note?: string | null;
 };
 
 export type Tab = 'KASIR' | 'TRACKER' | 'REKAP' | 'MASTER';

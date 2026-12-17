@@ -26,7 +26,7 @@ export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, on
   return (
     <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 mb-4 shadow-sm">
       <div className="flex justify-between items-start mb-2">
-        <p className="font-black text-lg">{o.customer_name}</p>
+        <p className="font-black text-lg">{o.queue_no ? <span className="text-orange-600">#{o.queue_no} </span> : null}{o.customer_name}</p>
         <div className="flex flex-col gap-1.5 items-end">
           <div className="flex gap-1.5">
             <button onClick={() => onPrint(o, cashGiven)} className="text-[11px] bg-blue-100 text-blue-700 px-2 py-1 rounded-lg font-black">🖨️</button>
@@ -37,6 +37,9 @@ export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, on
         </div>
       </div>
 
+      {o.is_dine_in && (
+        <div className="mb-3 px-3 py-2 rounded-xl border border-green-200 bg-green-50 text-green-800 text-xs font-black">🍽️ Dine In</div>
+      )}
       {o.is_delivery && (
         <div className="mb-3 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800">
           <p className="text-xs font-black">🛵 Diantar{o.delivery_address ? ` ke ${o.delivery_address}` : ''}</p>

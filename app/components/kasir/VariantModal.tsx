@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { makeCartKey } from '../../lib/format';
 import type { CartItem, MenuItem, OrderType, SelectedVariant, VariantGroup, VariantOption } from '../../types';
 
-export default function VariantModal({ menu, groups, options, menuGroupIds, onAdd, onClose }: {
-  menu: MenuItem; groups: VariantGroup[]; options: VariantOption[];
+export default function VariantModal({ menu, defaultOrderType, groups, options, menuGroupIds, onAdd, onClose }: {
+  menu: MenuItem; defaultOrderType: OrderType; groups: VariantGroup[]; options: VariantOption[];
   menuGroupIds: string[]; onAdd: (item: CartItem) => void; onClose: () => void;
 }) {
-  const [orderType, setOrderType] = useState<OrderType>('Take Away');
+  const [orderType, setOrderType] = useState<OrderType>(defaultOrderType);
   const [selected, setSelected] = useState<SelectedVariant[]>([]);
   const [note, setNote] = useState('');
   const [qty, setQty] = useState(1);

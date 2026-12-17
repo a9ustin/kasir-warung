@@ -3,8 +3,8 @@ import { useState } from 'react';
 import ModernInput from '../ModernInput';
 import type { MenuItem, MenuVariantGroup } from '../../types';
 
-export default function MenuGrid({ menuList, menuVariantGroups, onPick }: {
-  menuList: MenuItem[]; menuVariantGroups: MenuVariantGroup[]; onPick: (m: MenuItem) => void;
+export default function MenuGrid({ menuList, menuVariantGroups, onPick, onSoldOut }: {
+  menuList: MenuItem[]; menuVariantGroups: MenuVariantGroup[]; onPick: (m: MenuItem) => void; onSoldOut: () => void;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
@@ -26,8 +26,9 @@ export default function MenuGrid({ menuList, menuVariantGroups, onPick }: {
         {filtered.map(m => {
           const hasVariants = menuVariantGroups.some(mvg => mvg.menu_id === m.id);
           return (
-            <button key={m.id} onClick={() => onPick(m)} className="bg-white p-3 rounded-2xl border-2 border-gray-100 text-left hover:border-orange-400 active:scale-95 transition-all group relative flex flex-col justify-between shadow-sm">
-              <p className="font-bold text-xs leading-snug text-gray-800">{m.name}</p>
+            <button key={m.id} onClick={() => m.is_sold_out ? onSoldOut() : onPick(m)} className={`p-3 rounded-2xl border-2 text-left transition-all group relative flex flex-col justify-between shadow-sm ${m.is_sold_out ? 'bg-gray-100 border-gray-100 opacity-60' : 'bg-white border-gray-100 hover:border-orange-400 active:scale-95'}`}>
+              {m.is_sold_out && <span className="absolute top-1.5 right-1.5 text-[8px] font-black bg-red-500 text-white px-1.5 py-0.5 rounded-full">HABIS</span>}
+              <p className={`font-bold text-xs leading-snug ${m.is_sold_out ? 'text-gray-500 line-through pr-8' : 'text-gray-800'}`}>{m.name}</p>
               <div className="flex items-center justify-between mt-2 gap-1">
                 <p className="text-xs text-orange-600 whitespace-nowrap">Rp {m.price.toLocaleString('id-ID')}</p>
                 {hasVariants && <span className="text-[8px] font-bold bg-blue-100 text-blue-500 px-1 py-0.5 rounded-full shrink-0">var</span>}

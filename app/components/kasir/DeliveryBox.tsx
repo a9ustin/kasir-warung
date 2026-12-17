@@ -2,13 +2,19 @@
 import { useEffect, useState } from 'react';
 import type { CartApi } from '../../hooks/useCart';
 import { getRecentAddresses } from '../../lib/delivery';
+import type { ServiceMode } from '../../types';
 import ModernInput from '../ModernInput';
 
 const FEE_CHIPS = [5000, 10000, 15000];
+const MODES: { id: ServiceMode; label: string; on: string }[] = [
+  { id: 'DINE', label: '🍽️ Dine In', on: 'bg-green-600 border-green-600' },
+  { id: 'DELIVERY', label: '🛵 Delivery', on: 'bg-teal-600 border-teal-600' },
+  { id: 'PICKUP', label: '🛍️ Pick Up', on: 'bg-gray-800 border-gray-800' },
+];
 
-/** Pilih Diambil / Diantar. Kalau diantar: alamat (boleh kosong) dan ongkir (boleh kosong = gratis). */
-export default function DeliveryBox({ cart }: { cart: CartApi }) {
-  const { isDelivery, setIsDelivery, deliveryAddress, setDeliveryAddress, deliveryFee, setDeliveryFee } = cart;
+/** Pilih Dine In / Delivery / Pick Up. Delivery: alamat (boleh kosong) dan ongkir (kosong = gratis). */
+export default function ServiceBox({ cart }: { cart: CartApi }) {
+  const { serviceMode, setServiceMode, isDelivery, deliveryAddress, setDeliveryAddress, deliveryFee, setDeliveryFee } = cart;
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { if (isDelivery) setRecent(getRecentAddresses()); }, [isDelivery]);
 
@@ -17,9 +23,13 @@ export default function DeliveryBox({ cart }: { cart: CartApi }) {
 
   return (
     <div className="mb-3">
-      <div className="flex gap-2">
-        <button onClick={() => setIsDelivery(false)} className={`flex-1 py-2 rounded-2xl font-bold text-xs border-2 transition-all ${!isDelivery ? 'bg-gray-800 border-gray-800 text-white' : 'border-gray-200 text-gray-600 bg-white'}`}>🛍️ Diambil</button>
-        <button onClick={() => setIsDelivery(true)} className={`flex-1 py-2 rounded-2xl font-bold text-xs border-2 transition-all ${isDelivery ? 'bg-teal-600 border-teal-600 text-white' : 'border-gray-200 text-gray-600 bg-white'}`}>🛵 Diantar</button>
+      <div className="flex gap-1.5">
+        {MODES.map(m => (
+          <button key={m.id} onClick={() => setServiceMode(m.id)}
+            className={`flex-1 py-2 rounded-2xl font-bold text-[11px] border-2 transition-all ${serviceMode === m.id ? `${m.on} text-white` : 'border-gray-200 text-gray-600 bg-white'}`}>
+            {m.label}
+          </button>
+        ))}
       </div>
 
       {isDelivery && (

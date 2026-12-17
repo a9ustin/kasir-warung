@@ -15,7 +15,9 @@ export type TrackerActions = {
   onCopy: (o: Order) => void;
 };
 
-export default function TrackerTab({ orders, ...actions }: { orders: Order[] } & TrackerActions) {
+const jam = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+export default function TrackerTab({ orders, cancelled, onRestore, ...actions }: { orders: Order[]; cancelled: Order[]; onRestore: (id: string) => void } & TrackerActions) {
   const now = useNow();
   const active = orders.filter(o => o.status === 'To Do' || o.status === 'In Progress');
   // Pesanan untuk hari-hari ke depan dipisah supaya kolom "Dimasak" tidak penuh
@@ -24,6 +26,8 @@ export default function TrackerTab({ orders, ...actions }: { orders: Order[] } &
     .filter(o => isUpcoming(o, now))
     .sort((a, b) => +new Date(a.pickup_at!) - +new Date(b.pickup_at!));
   const done = orders.filter(o => o.status === 'Done' && isToday(o.created_at));
+
+  const cancelledToday = cancelled.filter(o => isToday(o.cancelled_at ?? o.created_at));
 
   const columns = [
     { key: 'To Do', title: '🍳 Dimasak', list: cooking },
@@ -52,6 +56,23 @@ export default function TrackerTab({ orders, ...actions }: { orders: Order[] } &
             {upcoming.map(o => <OrderCard key={o.id} order={o} now={now} {...actions} />)}
           </div>
         </div>
+      )}
+
+      {cancelledToday.length > 0 && (
+        <details className="md:col-span-2 bg-white p-5 rounded-3xl border border-red-100 shadow-sm">
+          <summary className="font-black text-sm cursor-pointer text-red-600">🚫 Dibatalkan hari ini ({cancelledToday.length})</summary>
+          <div className="mt-3 space-y-2">
+            {cancelledToday.map(o => (
+              <div key={o.id} className="flex items-center justify-between gap-3 bg-gray-50 rounded-xl px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-gray-500 line-through truncate">{o.queue_no ? `#${o.queue_no} ` : ''}{o.customer_name}</p>
+                  <p className="text-[11px] text-gray-400 font-bold">{jam(o.created_at)} · Rp {o.total.toLocaleString('id-ID')}</p>
+                </div>
+                <button onClick={() => onRestore(o.id)} className="shrink-0 text-xs font-black bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg">↩ Pulihkan</button>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
     </div>
   );

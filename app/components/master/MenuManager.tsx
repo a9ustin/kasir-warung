@@ -7,6 +7,7 @@ import type { ToastFn } from '../../hooks/useToast';
 import type { MenuItem, VariantGroup } from '../../types';
 import ModernInput from '../ModernInput';
 
+type SortKey = 'id' | 'name' | 'price' | 'category';
 const DEFAULT_CATEGORIES = ['Nasi', 'Ala Carte', 'Snack', 'Minuman', 'Tambahan', 'Rokok', 'Sembako'];
 
 export default function MenuManager({ data, toast, confirm }: { data: MenuData; toast: ToastFn; confirm: ConfirmFn }) {
@@ -21,7 +22,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
-  const [sort, setSort] = useState<{ key: keyof MenuItem; direction: 'asc' | 'desc' }>({ key: 'category', direction: 'asc' });
+  const [sort, setSort] = useState<{ key: SortKey; direction: 'asc' | 'desc' }>({ key: 'category', direction: 'asc' });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editPrice, setEditPrice] = useState('');
@@ -57,6 +58,17 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
     await supabase.from('menus').update({ name: editName, price: parseInt(editPrice) || 0, category: editCategory }).eq('id', id);
   };
 
+  const toggleSoldOut = async (m: MenuItem) => {
+    const next = !m.is_sold_out;
+    setMenuList(prev => prev.map(x => x.id === m.id ? { ...x, is_sold_out: next } : x));
+    const { error } = await supabase.from('menus').update({ is_sold_out: next }).eq('id', m.id);
+    if (error) {
+      console.error(error);
+      setMenuList(prev => prev.map(x => x.id === m.id ? { ...x, is_sold_out: !next } : x));
+      toast('Gagal. Sudah jalankan SQL terbaru?');
+    } else toast(next ? `${m.name}: HABIS 🚫` : `${m.name}: tersedia lagi ✅`);
+  };
+
   const deleteMenu = (id: string) => confirm('Hapus menu ini?', async () => {
     await supabase.from('menus').delete().eq('id', id);
     setMenuList(menuList.filter(m => m.id !== id)); toast('Dihapus! 🗑️');
@@ -81,7 +93,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
       if (a[sort.key] > b[sort.key]) return sort.direction === 'asc' ? 1 : -1;
       return 0;
     });
-  const toggleSort = (key: keyof MenuItem) => setSort(p => ({ key, direction: p.key === key && p.direction === 'asc' ? 'desc' : 'asc' }));
+  const toggleSort = (key: SortKey) => setSort(p => ({ key, direction: p.key === key && p.direction === 'asc' ? 'desc' : 'asc' }));
 
   return (
     <div className="space-y-5">
@@ -124,6 +136,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
               <th className="p-4 cursor-pointer" onClick={() => toggleSort('name')}>Nama</th>
               <th className="p-4">Harga</th>
               <th className="p-4 text-center">Varian Aktif</th>
+              <th className="p-4 text-center">Stok</th>
               <th className="p-4 text-center">Aksi</th>
             </tr></thead>
             <tbody>
@@ -162,12 +175,17 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
                         </button>
                       </td>
                       <td className="p-4 text-center">
+                        <button onClick={() => toggleSoldOut(m)} className={`text-[11px] font-black px-3 py-1.5 rounded-lg ${m.is_sold_out ? 'bg-red-500 text-white' : 'bg-green-100 text-green-700 hover:bg-green-200'}`}>
+                          {m.is_sold_out ? 'HABIS' : 'Ada'}
+                        </button>
+                      </td>
+                      <td className="p-4 text-center">
                         <button onClick={() => deleteMenu(m.id)} className="text-xs font-black px-3 py-1.5 rounded-lg bg-red-100 text-red-600 hover:bg-red-200">🗑️</button>
                       </td>
                     </tr>
                     {isExpanded && (
                       <tr className="bg-blue-50/40">
-                        <td colSpan={5} className="px-6 py-4">
+                        <td colSpan={6} className="px-6 py-4">
                           <p className="text-xs font-black text-blue-700 uppercase tracking-wider mb-3">Hubungkan varian ke: <span className="text-gray-700 normal-case font-bold">{m.name}</span></p>
                           <div className="flex flex-wrap gap-2">
                             {variantGroups.length === 0 && <p className="text-xs text-gray-400">Belum ada grup varian.</p>}

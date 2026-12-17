@@ -17,6 +17,9 @@ export type PrintData = {
   is_delivery?: boolean;
   delivery_address?: string | null;
   delivery_fee?: number;
+  is_dine_in?: boolean;
+  /** Nomor antrean (opsional). */
+  queue_no?: number | null;
 };
 
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
@@ -32,6 +35,10 @@ const fmtAmbil = (iso: string) => {
   const hari = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
   return `${hari} ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** Tipe pesanan untuk dicetak di nota. */
+const serviceOf = (d: PrintData): 'Dine In' | 'Delivery' | 'Pick Up' =>
+  d.is_dine_in ? 'Dine In' : d.is_delivery ? 'Delivery' : 'Pick Up';
 
 /** Ongkir yang ikut di total (0 kalau diambil / gratis). */
 const feeOf = (d: PrintData) => (d.is_delivery ? Math.min(Math.max(d.delivery_fee ?? 0, 0), d.total) : 0);
@@ -131,13 +138,16 @@ export function buildReceipt(data: PrintData): Uint8Array {
   add(LINE);
 
   add(cmd.ALIGN_LEFT);
+  if (data.queue_no) add(cmd.BOLD_ON, `No   : #${data.queue_no}\n`, cmd.BOLD_OFF);
   add(`Tgl  : ${fmtTanggal(data.created_at)}\n`);
   add(`Nama : ${data.customer_name}\n`);
   if (data.order_note) add(`Ket  : ${data.order_note}\n`);
-  if (data.is_delivery) {
-    add(cmd.BOLD_ON, data.pickup_at ? `Antar: ${fmtAmbil(data.pickup_at)}\n` : 'DIANTAR\n', cmd.BOLD_OFF);
+  const svc = serviceOf(data);
+  add(cmd.BOLD_ON, `Tipe : ${svc}\n`, cmd.BOLD_OFF);
+  if (svc === 'Delivery') {
+    if (data.pickup_at) add(cmd.BOLD_ON, `Antar: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
     if (data.delivery_address) for (const l of wrapText(`Alamat: ${data.delivery_address}`, COL)) add(l + '\n');
-  } else if (data.pickup_at) add(cmd.BOLD_ON, `Ambil: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
+  } else if (svc === 'Pick Up' && data.pickup_at) add(cmd.BOLD_ON, `Ambil: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
   add(LINE);
 
   for (const item of data.items) {
@@ -192,41 +202,64 @@ const FALLBACK_CHARS = [
 
 let cachedDevice: BluetoothDevice | null = null;
 let cachedChar: BluetoothRemoteGATTCharacteristic | null = null;
+const PRINTER_KEY = 'lastPrinterId';
 
-async function getCharacteristic(): Promise<BluetoothRemoteGATTCharacteristic> {
-  if (cachedChar && cachedDevice?.gatt?.connected) return cachedChar;
-
-  const device = await navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: FALLBACK_SERVICES,
-  });
-
+/** Sambung ke perangkat lalu cari karakteristik tulis milik printer. */
+async function findChar(device: BluetoothDevice): Promise<BluetoothRemoteGATTCharacteristic> {
   const server = await device.gatt!.connect();
-  let foundChar: BluetoothRemoteGATTCharacteristic | null = null;
-
   for (const svcUUID of FALLBACK_SERVICES) {
     try {
       const service = await server.getPrimaryService(svcUUID);
       for (const charUUID of FALLBACK_CHARS) {
         try {
           const ch = await service.getCharacteristic(charUUID);
-          if (ch.properties.write || ch.properties.writeWithoutResponse) {
-            foundChar = ch; break;
-          }
+          if (ch.properties.write || ch.properties.writeWithoutResponse) return ch;
         } catch { /* lanjut */ }
       }
-      if (foundChar) break;
     } catch { /* lanjut */ }
   }
+  throw new Error('Printer tidak ditemukan. Pastikan printer ON dan Bluetooth aktif.');
+}
 
-  if (!foundChar) throw new Error('Printer tidak ditemukan. Pastikan printer ON dan Bluetooth aktif.');
-
+function remember(device: BluetoothDevice, ch: BluetoothRemoteGATTCharacteristic) {
   cachedDevice = device;
-  cachedChar = foundChar;
-  device.addEventListener('gattserverdisconnected', () => {
-    cachedDevice = null; cachedChar = null;
+  cachedChar = ch;
+  try { localStorage.setItem(PRINTER_KEY, device.id); } catch { /* abaikan */ }
+  device.addEventListener('gattserverdisconnected', () => { cachedDevice = null; cachedChar = null; });
+}
+
+const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+async function getCharacteristic(): Promise<BluetoothRemoteGATTCharacteristic> {
+  if (cachedChar && cachedDevice?.gatt?.connected) return cachedChar;
+
+  // 1) Coba sambung otomatis ke printer yang terakhir dipakai (tanpa popup), kalau Chrome mendukung.
+  //    Kalau gagal / tidak didukung, lanjut ke popup seperti biasa.
+  const bt = navigator.bluetooth as unknown as { getDevices?: () => Promise<BluetoothDevice[]> };
+  let lastId: string | null = null;
+  try { lastId = localStorage.getItem(PRINTER_KEY); } catch { /* abaikan */ }
+  if (lastId && typeof bt.getDevices === 'function') {
+    try {
+      const dev = (await bt.getDevices()).find(d => d.id === lastId);
+      if (dev) {
+        try {
+          const ch = await withTimeout(findChar(dev), 6000);
+          remember(dev, ch);
+          return ch;
+        } catch { try { dev.gatt?.disconnect(); } catch { /* abaikan */ } }
+      }
+    } catch { /* lanjut ke popup */ }
+  }
+
+  // 2) Popup pilih printer (cara lama)
+  const device = await navigator.bluetooth.requestDevice({
+    acceptAllDevices: true,
+    optionalServices: FALLBACK_SERVICES,
   });
-  return foundChar;
+  const ch = await findChar(device);
+  remember(device, ch);
+  return ch;
 }
 
 async function writeInChunks(char: BluetoothRemoteGATTCharacteristic, data: Uint8Array) {
@@ -248,16 +281,24 @@ const concat = (a: Uint8Array, b?: Uint8Array) => {
 };
 
 async function sendBluetooth(data: Uint8Array, onStatus?: (msg: string | null) => void) {
-  try {
-    onStatus?.('Pilih printer di popup...');
-    const char = await getCharacteristic();
-    onStatus?.('Mengirim ke printer...');
-    await writeInChunks(char, data);
-    onStatus?.('Print berhasil! ✅');
-  } catch (err: unknown) {
-    const e = err as { name?: string; message?: string };
-    if (e?.name === 'AbortError') { onStatus?.('Dibatalkan.'); return; }
-    onStatus?.(`Gagal: ${e?.message ?? 'Unknown error'} ❌`);
+  // percobaan ke-2 hanya kalau koneksi lama sudah basi (printer sempat mati / jauh)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      onStatus?.('Menyambung ke printer...');
+      const char = await getCharacteristic();
+      onStatus?.('Mengirim ke printer...');
+      await writeInChunks(char, data);
+      onStatus?.('Print berhasil! ✅');
+      return;
+    } catch (err: unknown) {
+      const e = err as { name?: string; message?: string };
+      if (e?.name === 'AbortError') { onStatus?.('Dibatalkan.'); return; }
+      const hadCache = !!cachedChar;
+      cachedChar = null; cachedDevice = null;
+      if (attempt === 0 && hadCache) continue;
+      onStatus?.(`Gagal: ${e?.message ?? 'Unknown error'} ❌`);
+      return;
+    }
   }
 }
 
@@ -292,6 +333,14 @@ function printViaHTML(data: PrintData, extraHtml = ''): void {
       rows.map(r => `<div class="row${r.bold ? ' bold' : ''}"><span>${esc(r.label)}</span><span>${r.value}</span></div>`).join('')
     : '';
   const belumLunas = data.payment_method === 'DP' ? `<div class="footer">** BELUM LUNAS **</div>` : '';
+
+  const svc = serviceOf(data);
+  const svcHTML =
+    `<div class="info-row bold">Tipe : ${svc}</div>` +
+    (svc === 'Delivery'
+      ? (data.pickup_at ? `<div class="info-row bold">Antar: ${fmtAmbil(data.pickup_at)}</div>` : '') +
+        (data.delivery_address ? `<div class="info-row">Alamat: ${esc(data.delivery_address)}</div>` : '')
+      : svc === 'Pick Up' && data.pickup_at ? `<div class="info-row bold">Ambil: ${fmtAmbil(data.pickup_at)}</div>` : '');
 
   // Semua teks 12px — tidak ada ukuran font yang berbeda-beda.
   const html = `<!DOCTYPE html>
@@ -330,12 +379,11 @@ function printViaHTML(data: PrintData, extraHtml = ''): void {
   <div class="store-info">Duwet Lor RT 02 RW 16 Baturetno</div>
   <div class="store-info">083811014351</div>
   <div class="divider"></div>
+  ${data.queue_no ? `<div class="info-row bold">No   : #${data.queue_no}</div>` : ''}
   <div class="info-row">Tgl  : ${fmtTanggal(data.created_at)}</div>
   <div class="info-row">Nama : ${esc(data.customer_name)}</div>
   ${data.order_note ? `<div class="info-row">Ket  : ${esc(data.order_note)}</div>` : ''}
-  ${data.is_delivery
-    ? `<div class="info-row bold">${data.pickup_at ? `Antar: ${fmtAmbil(data.pickup_at)}` : 'DIANTAR'}</div>${data.delivery_address ? `<div class="info-row">Alamat: ${esc(data.delivery_address)}</div>` : ''}`
-    : data.pickup_at ? `<div class="info-row bold">Ambil: ${fmtAmbil(data.pickup_at)}</div>` : ''}
+  ${svcHTML}
   <div class="divider"></div>
   ${itemsHTML}
   <div class="divider"></div>
