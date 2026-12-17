@@ -130,7 +130,7 @@ export function renderContactCard(d: Deps): Cv {
 }
 
 /** Kartu ulasan, tegak lebar 48 mm (384 titik), tinggi menyesuaikan isi. */
-export function renderReviewCard(d: Deps): Cv {
+export function renderReviewCard(d: Deps, kind: 'online' | 'maps' = 'online'): Cv {
   const W = 384;
   const tmp = d.makeCanvas(W, 1100);
   const x = begin(tmp);
@@ -147,7 +147,7 @@ export function renderReviewCard(d: Deps): Cv {
   y += 38 + 32;
 
   x.font = `21px ${SANS}`;
-  const lines = wrap(x, REVIEW.body, 336);
+  const lines = wrap(x, kind === 'maps' ? REVIEW.bodyMaps : REVIEW.body, 336);
   y += 40;
   lines.forEach((l, i) => x.fillText(l, W / 2, y + i * 29));
   y += (lines.length - 1) * 29;
@@ -157,12 +157,16 @@ export function renderReviewCard(d: Deps): Cv {
   y += 13 + 22;
 
   const links: { label: string; url: string }[] = [];
-  if (SHOP.gofoodUrl) links.push({ label: 'GoFood', url: SHOP.gofoodUrl });
-  if (SHOP.shopeefoodUrl) links.push({ label: 'ShopeeFood', url: SHOP.shopeefoodUrl });
+  if (kind === 'maps') {
+    if (SHOP.gmapsUrl) links.push({ label: 'Google Maps', url: SHOP.gmapsUrl });
+  } else {
+    if (SHOP.gofoodUrl) links.push({ label: 'GoFood', url: SHOP.gofoodUrl });
+    if (SHOP.shopeefoodUrl) links.push({ label: 'ShopeeFood', url: SHOP.shopeefoodUrl });
+  }
 
   if (links.length === 0) {
     x.font = `bold 21px ${SANS}`;
-    wrap(x, REVIEW.fallback, 330).forEach((l, i) => x.fillText(l, W / 2, y + 28 + i * 28));
+    wrap(x, kind === 'maps' ? `Cari "${SHOP.name}" di Google Maps` : REVIEW.fallback, 330).forEach((l, i) => x.fillText(l, W / 2, y + 28 + i * 28));
     y += 28 + 28;
   } else {
     const box = links.length === 2 ? 170 : 210;

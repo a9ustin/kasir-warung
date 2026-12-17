@@ -1,7 +1,8 @@
 import { padCanvas, renderContactCard, renderReviewCard, rotateCW, type Cv, type Deps } from './card-render';
 import { canvasToEscpos } from './raster';
 
-export type CardKind = 'contact' | 'review' | 'both';
+/** review = GoFood & ShopeeFood (pembeli online), maps = Google Maps (pembeli langsung). */
+export type CardKind = 'contact' | 'review' | 'maps' | 'both';
 export type CardJob = { escpos: Uint8Array; html: string };
 
 let logoPromise: Promise<HTMLImageElement | null> | null = null;
@@ -25,7 +26,7 @@ const toUrl = (c: Cv) => (c as HTMLCanvasElement).toDataURL('image/png');
 /** Pratinjau: kartu kontak dalam posisi mendatar (cara dibacanya), kartu ulasan tegak. */
 export async function renderPreviews() {
   const d = await deps();
-  return { contact: toUrl(renderContactCard(d)), review: toUrl(renderReviewCard(d)) };
+  return { contact: toUrl(renderContactCard(d)), review: toUrl(renderReviewCard(d)), maps: toUrl(renderReviewCard(d, 'maps')) };
 }
 
 /** Siapkan data cetak: bytes untuk printer Bluetooth + HTML untuk print laptop. */
@@ -36,6 +37,7 @@ export async function buildCardJob(kind: CardKind): Promise<CardJob> {
   const pad = (c: Cv) => padCanvas(d, c, 24, 64);
   if (kind === 'contact' || kind === 'both') canvases.push(pad(rotateCW(d, renderContactCard(d))));
   if (kind === 'review' || kind === 'both') canvases.push(pad(renderReviewCard(d)));
+  if (kind === 'maps') canvases.push(pad(renderReviewCard(d, 'maps')));
 
   const bytes = canvases.map(c => canvasToEscpos(c));
   const escpos = new Uint8Array(bytes.reduce((n, b) => n + b.length, 0));

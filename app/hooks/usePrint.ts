@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildCardJob, type CardKind } from '../lib/cards';
 import { printCards, printReceipt, type PrintData } from '../lib/escpos-print';
 
-const AUTO_KEY = 'autoReviewCard';
+const AUTO_KEY = 'autoMapsCard';
 
 export function usePrint() {
   const [status, setStatus] = useState<string | null>(null);
-  /** Cetak kartu ulasan otomatis di bawah nota. */
+  /** Cetak kartu ulasan Google Maps otomatis di bawah nota (untuk pembeli langsung). */
   const [autoReview, setAutoReviewState] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -26,7 +26,7 @@ export function usePrint() {
   const print = useCallback(async (data: PrintData) => {
     let extras;
     if (autoReview) {
-      try { extras = await buildCardJob('review'); } catch (e) { console.error(e); }
+      try { extras = await buildCardJob('maps'); } catch (e) { console.error(e); }
     }
     return printReceipt(data, onStatus, extras);
   }, [autoReview, onStatus]);

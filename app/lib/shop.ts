@@ -10,6 +10,8 @@ export const SHOP = {
   addressLines: ['Duwet Lor RT 02 RW 16', 'Baturetno'],
   gofoodUrl: 'https://gofood.link/a/xvUMZW5',
   shopeefoodUrl: 'https://spf.shopee.co.id/4Vf9QBYBFJ',
+  /** Untuk pembeli langsung (offline): link langsung ke formulir ulasan Google Maps. */
+  gmapsUrl: 'https://g.page/r/CTr-ydGxqukZEBM/review',
 };
 
 export const waLink = () => `https://wa.me/${SHOP.phoneIntl}`;
@@ -17,6 +19,7 @@ export const waLink = () => `https://wa.me/${SHOP.phoneIntl}`;
 export const REVIEW = {
   headline: ['Terima kasih sudah', 'sabar menunggu'],
   body: 'Kami masih terus belajar. Kesanmu di GoFood dan ShopeeFood bantu kami jadi lebih baik.',
+  bodyMaps: 'Kami masih terus belajar. Kesanmu di Google Maps bantu kami jadi lebih baik.',
   fallback: `Cari "${SHOP.name}" di GoFood dan ShopeeFood`,
 };
 

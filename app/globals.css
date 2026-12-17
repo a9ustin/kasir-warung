@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  /* Aplikasi ini hanya punya tampilan terang. Jangan ikut mode gelap HP, nanti teks jadi putih di atas kartu putih. */
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -12,12 +14,6 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);
