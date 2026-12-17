@@ -5,8 +5,9 @@ import { dayChips, fmtPickup, TIME_CHIPS } from '../../lib/schedule';
 const jamLabel = (t: string) => t.replace(':', '.');
 
 export default function ScheduleBox({ cart }: { cart: CartApi }) {
-  const { scheduleMode, chooseNow, chooseLater, pickupDate, setPickupDate, pickupTime, setPickupTime, pickupAt } = cart;
+  const { isDelivery, scheduleMode, chooseNow, chooseLater, pickupDate, setPickupDate, pickupTime, setPickupTime, pickupAt } = cart;
   const later = scheduleMode === 'LATER';
+  const verb = isDelivery ? 'antar' : 'ambil';
   const chip = (active: boolean) =>
     `px-2.5 py-1.5 rounded-lg text-[11px] font-black border-2 transition-all ${active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'}`;
 
@@ -19,7 +20,7 @@ export default function ScheduleBox({ cart }: { cart: CartApi }) {
 
       {later && (
         <div className="mt-2 p-3 rounded-2xl bg-indigo-50 border border-indigo-100">
-          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Tanggal ambil</p>
+          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Tanggal {verb}</p>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {dayChips().map(c => (
               <button key={c.date} onClick={() => setPickupDate(c.date)} className={chip(pickupDate === c.date)}>{c.label}</button>
@@ -27,7 +28,7 @@ export default function ScheduleBox({ cart }: { cart: CartApi }) {
           </div>
           <input type="date" value={pickupDate} onChange={e => setPickupDate(e.target.value)} className="w-full bg-white border-2 border-indigo-100 focus:border-indigo-400 rounded-xl p-2.5 text-sm font-bold outline-none mb-2" />
 
-          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Jam ambil</p>
+          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Jam {verb}</p>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {TIME_CHIPS.map(t => (
               <button key={t} onClick={() => setPickupTime(t)} className={chip(pickupTime === t)}>{jamLabel(t)}</button>
@@ -35,7 +36,7 @@ export default function ScheduleBox({ cart }: { cart: CartApi }) {
           </div>
           <input type="time" value={pickupTime} onChange={e => setPickupTime(e.target.value)} className="w-full bg-white border-2 border-indigo-100 focus:border-indigo-400 rounded-xl p-2.5 text-sm font-bold outline-none" />
 
-          {pickupAt && <p className="mt-2 text-xs font-black text-indigo-700">📅 Diambil {fmtPickup(pickupAt)}</p>}
+          {pickupAt && <p className="mt-2 text-xs font-black text-indigo-700">📅 {isDelivery ? 'Diantar' : 'Diambil'} {fmtPickup(pickupAt)}</p>}
         </div>
       )}
     </div>

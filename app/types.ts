@@ -26,6 +26,11 @@ export type Order = {
   created_at: string;
   /** Kapan pesanan diambil / dibutuhkan. null = pesanan langsung (sekarang). */
   pickup_at?: string | null;
+  /** Diantar ke pelanggan (bukan diambil). */
+  is_delivery?: boolean | null;
+  delivery_address?: string | null;
+  /** Ongkir (sudah termasuk di `total`). 0 / kosong = gratis. */
+  delivery_fee?: number | null;
 };
 
 export type Tab = 'KASIR' | 'TRACKER' | 'REKAP' | 'MASTER';

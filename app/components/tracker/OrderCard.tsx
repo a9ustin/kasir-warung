@@ -21,6 +21,7 @@ export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, on
   const sisa = remainderOf(o);       // yang masih harus dibayar di luar DP
   const isDP = o.payment_method === 'DP';
   const given = parseInt(cashGiven) || 0;
+  const fee = o.is_delivery ? Number(o.delivery_fee) || 0 : 0;
 
   return (
     <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100 mb-4 shadow-sm">
@@ -36,11 +37,18 @@ export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, on
         </div>
       </div>
 
+      {o.is_delivery && (
+        <div className="mb-3 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-800">
+          <p className="text-xs font-black">🛵 Diantar{o.delivery_address ? ` ke ${o.delivery_address}` : ''}</p>
+          <p className="text-[10px] font-bold text-teal-600">{fee > 0 ? `Ongkir ${rp(fee)}` : 'Ongkir gratis'}</p>
+        </div>
+      )}
+
       {o.pickup_at && (() => {
         const r = relativeLabel(o.pickup_at, now);
         return (
           <div className={`mb-3 px-3 py-2 rounded-xl border text-xs font-black ${r.urgent ? 'bg-red-50 text-red-600 border-red-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'}`}>
-            📅 Ambil {fmtPickup(o.pickup_at)} · {r.text}
+            📅 {o.is_delivery ? 'Antar' : 'Ambil'} {fmtPickup(o.pickup_at)} · {r.text}
           </div>
         );
       })()}
@@ -116,7 +124,12 @@ export default function OrderCard({ order: o, now, onPrint, onEdit, onDelete, on
         ))}
       </div>
 
-      <div className="flex justify-between items-center border-t pt-3 mb-3">
+      {fee > 0 && (
+        <div className="flex justify-between text-[11px] font-bold text-teal-600 border-t pt-2">
+          <span>🛵 Ongkir</span><span>{rp(fee)}</span>
+        </div>
+      )}
+      <div className={`flex justify-between items-center ${fee > 0 ? 'pt-1' : 'border-t pt-3'} mb-3`}>
         <span className="text-xs font-black text-gray-400 uppercase">Total</span>
         <span className="text-base font-black text-orange-600">{rp(o.total)}</span>
       </div>

@@ -26,6 +26,8 @@ export default function RekapTab({ orders, onPrint }: { orders: Order[]; onPrint
     const b = paidBreakdown(o);
     return { cash: s.cash + b.cash, mandiri: s.mandiri + b.mandiri, gopay: s.gopay + b.gopay, piutang: s.piutang + outstandingOf(o) };
   }, { cash: 0, mandiri: 0, gopay: 0, piutang: 0 });
+  const antar = list.filter(o => o.is_delivery);
+  const antarFee = antar.reduce((s, o) => s + (Number(o.delivery_fee) || 0), 0);
   const revenue = sum.cash + sum.mandiri + sum.gopay;
 
   const cards = [
@@ -52,6 +54,11 @@ export default function RekapTab({ orders, onPrint }: { orders: Order[]; onPrint
           </div>
         ))}
       </div>
+      {antar.length > 0 && (
+        <p className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 rounded-2xl px-4 py-2.5 mb-4">
+          🛵 {antar.length} pesanan diantar · ongkir {antarFee > 0 ? rp(antarFee) : 'gratis semua'}
+        </p>
+      )}
       <div className="overflow-x-auto bg-white rounded-3xl border shadow-sm">
         <table className="w-full text-left whitespace-nowrap">
           <thead className="bg-gray-50"><tr className="text-[10px] font-black uppercase text-gray-500 border-b">
@@ -66,7 +73,7 @@ export default function RekapTab({ orders, onPrint }: { orders: Order[]; onPrint
                     ? <span className="text-indigo-600">📅 {fmtPickup(o.pickup_at)}</span>
                     : new Date(o.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td>
                   <td className="p-4 relative group cursor-pointer">
-                    <span className="font-black text-sm border-b border-dashed border-gray-400">{o.customer_name}</span>
+                    <span className="font-black text-sm border-b border-dashed border-gray-400">{o.is_delivery && '🛵 '}{o.customer_name}</span>
                     <div className="absolute left-4 top-full mt-1 w-60 bg-white border border-gray-200 shadow-xl rounded-2xl p-4 z-50 hidden group-hover:flex flex-col gap-1">
                       {o.items.map((it, i) => {
                         const v = variantLabel(it.selectedVariants);

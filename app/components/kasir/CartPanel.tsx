@@ -4,6 +4,7 @@ import { rp } from '../../lib/format';
 import ModernInput from '../ModernInput';
 import CartItemRow from './CartItemRow';
 import CustomItemForm from './CustomItemForm';
+import DeliveryBox from './DeliveryBox';
 import PaymentBox from './PaymentBox';
 import ScheduleBox from './ScheduleBox';
 
@@ -11,7 +12,7 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
   cart: CartApi; mobileOpen: boolean; onCloseMobile: () => void;
   onCancelEdit: () => void; onSubmit: () => void; onPrint: () => void; toast: (m: string) => void;
 }) {
-  const { items, total, dp, dpActive, dpLunas, change, remainder, editingOrderId } = cart;
+  const { items, subtotal, fee, total, dp, dpActive, dpLunas, change, remainder, editingOrderId } = cart;
   return (
     <div className={`xl:col-span-4 bg-white rounded-3xl border shadow-sm xl:sticky top-20 max-h-[calc(100vh-5rem)] overflow-y-auto ${mobileOpen ? 'fixed inset-0 z-[60] rounded-none max-h-screen' : 'hidden xl:block'}`}>
       <div className="p-5">
@@ -24,6 +25,7 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
         </div>
         <ModernInput placeholder="Nama Pelanggan" className="mb-2 text-sm" value={cart.customerName} onChange={e => cart.setCustomerName(e.target.value)} />
         <ModernInput placeholder="Catatan (Meja, dll)" className="mb-3 text-sm" value={cart.orderNote} onChange={e => cart.setOrderNote(e.target.value)} />
+        <DeliveryBox cart={cart} />
         <ScheduleBox cart={cart} />
 
         <div className="flex flex-col gap-2 mb-4 max-h-[35vh] overflow-y-auto pr-1">
@@ -44,6 +46,12 @@ export default function CartPanel({ cart, mobileOpen, onCloseMobile, onCancelEdi
         <PaymentBox cart={cart} />
 
         <div className="border-t pt-4">
+          {fee > 0 && (
+            <div className="mb-3 space-y-1 text-sm">
+              <div className="flex justify-between text-gray-500 font-bold"><span>Subtotal</span><span>{rp(subtotal)}</span></div>
+              <div className="flex justify-between text-teal-600 font-bold"><span>🛵 Ongkir</span><span>+ {rp(fee)}</span></div>
+            </div>
+          )}
           {dpActive && (
             <div className="mb-3 space-y-1 text-sm">
               <div className="flex justify-between text-gray-500 font-bold"><span>Total</span><span>{rp(total)}</span></div>

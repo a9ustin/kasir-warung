@@ -13,6 +13,10 @@ export type PrintData = {
   dp_method?: string | null;
   /** Jadwal ambil (opsional). */
   pickup_at?: string | null;
+  /** Pengantaran (opsional). `total` sudah termasuk ongkir. */
+  is_delivery?: boolean;
+  delivery_address?: string | null;
+  delivery_fee?: number;
 };
 
 const rp = (n: number) => `Rp ${n.toLocaleString('id-ID')}`;
@@ -28,6 +32,9 @@ const fmtAmbil = (iso: string) => {
   const hari = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
   return `${hari} ${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** Ongkir yang ikut di total (0 kalau diambil / gratis). */
+const feeOf = (d: PrintData) => (d.is_delivery ? Math.min(Math.max(d.delivery_fee ?? 0, 0), d.total) : 0);
 
 // ------------------------------------------------------------
 // Baris ringkasan pembayaran (dipakai ESC/POS & HTML supaya sama)
@@ -127,7 +134,10 @@ export function buildReceipt(data: PrintData): Uint8Array {
   add(`Tgl  : ${fmtTanggal(data.created_at)}\n`);
   add(`Nama : ${data.customer_name}\n`);
   if (data.order_note) add(`Ket  : ${data.order_note}\n`);
-  if (data.pickup_at) add(cmd.BOLD_ON, `Ambil: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
+  if (data.is_delivery) {
+    add(cmd.BOLD_ON, data.pickup_at ? `Antar: ${fmtAmbil(data.pickup_at)}\n` : 'DIANTAR\n', cmd.BOLD_OFF);
+    if (data.delivery_address) for (const l of wrapText(`Alamat: ${data.delivery_address}`, COL)) add(l + '\n');
+  } else if (data.pickup_at) add(cmd.BOLD_ON, `Ambil: ${fmtAmbil(data.pickup_at)}\n`, cmd.BOLD_OFF);
   add(LINE);
 
   for (const item of data.items) {
@@ -140,6 +150,11 @@ export function buildReceipt(data: PrintData): Uint8Array {
   }
 
   add(LINE);
+  const fee = feeOf(data);
+  if (fee > 0) {
+    add(padRow('Subtotal', rp(data.total - fee)) + '\n');
+    add(padRow('Ongkir', rp(fee)) + '\n');
+  }
   add(cmd.BOLD_ON, padRow('TOTAL', rp(data.total)) + '\n', cmd.BOLD_OFF);
 
   const rows = paymentRows(data);
@@ -318,10 +333,13 @@ function printViaHTML(data: PrintData, extraHtml = ''): void {
   <div class="info-row">Tgl  : ${fmtTanggal(data.created_at)}</div>
   <div class="info-row">Nama : ${esc(data.customer_name)}</div>
   ${data.order_note ? `<div class="info-row">Ket  : ${esc(data.order_note)}</div>` : ''}
-  ${data.pickup_at ? `<div class="info-row bold">Ambil: ${fmtAmbil(data.pickup_at)}</div>` : ''}
+  ${data.is_delivery
+    ? `<div class="info-row bold">${data.pickup_at ? `Antar: ${fmtAmbil(data.pickup_at)}` : 'DIANTAR'}</div>${data.delivery_address ? `<div class="info-row">Alamat: ${esc(data.delivery_address)}</div>` : ''}`
+    : data.pickup_at ? `<div class="info-row bold">Ambil: ${fmtAmbil(data.pickup_at)}</div>` : ''}
   <div class="divider"></div>
   ${itemsHTML}
   <div class="divider"></div>
+  ${feeOf(data) > 0 ? `<div class="row"><span>Subtotal</span><span>${rp(data.total - feeOf(data))}</span></div><div class="row"><span>Ongkir</span><span>${rp(feeOf(data))}</span></div>` : ''}
   <div class="total-row"><span>TOTAL</span><span>${rp(data.total)}</span></div>
   ${rowsHTML}
   ${belumLunas}

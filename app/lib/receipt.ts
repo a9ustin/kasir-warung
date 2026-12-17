@@ -28,6 +28,7 @@ export function orderToPrintData(order: Order, cashGiven = 0): PrintData {
     total: order.total,
     cash_given: cashGiven,
     pickup_at: order.pickup_at ?? null,
+    ...(order.is_delivery ? { is_delivery: true, delivery_address: order.delivery_address ?? null, delivery_fee: Number(order.delivery_fee) || 0 } : {}),
     ...(dp > 0 ? { dp_amount: dp, dp_method: order.dp_method ?? 'Cash' } : {}),
   };
 }

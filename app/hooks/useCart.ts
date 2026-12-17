@@ -17,9 +17,16 @@ export function useCart() {
   const [scheduleMode, setScheduleMode] = useState<'NOW' | 'LATER'>('NOW');
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('');
+  // pengantaran: alamat & ongkir boleh kosong
+  const [isDelivery, setIsDelivery] = useState(false);
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryFee, setDeliveryFee] = useState('');
 
   // ── turunan ──
-  const total = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
+  const subtotal = items.reduce((s, i) => s + i.finalPrice * (Number(i.qty) || 0), 0);
+  /** Ongkir hanya dihitung kalau pesanan diantar. */
+  const fee = isDelivery ? Math.max(parseInt(deliveryFee) || 0, 0) : 0;
+  const total = subtotal + fee;
   const dp = parseInt(dpAmount) || 0;
   const hasPaid = paymentMethod !== 'Belum Bayar' && dp > 0;
   /** Uang yang dimasukkan >= total: dianggap langsung lunas, selisihnya kembalian. */
@@ -95,6 +102,7 @@ export function useCart() {
     setItems([]); setCustomerName(''); setOrderNote(''); setPaymentMethod('Belum Bayar');
     setCashGiven(''); setDpAmount(''); setDpMethod('Cash'); setEditingOrder(null);
     setScheduleMode('NOW'); setPickupDate(''); setPickupTime('');
+    setIsDelivery(false); setDeliveryAddress(''); setDeliveryFee('');
   };
 
   /** Muat order dari tab Dapur untuk diedit. */
@@ -107,6 +115,9 @@ export function useCart() {
     setDpAmount(o.dp_amount ? String(o.dp_amount) : '');
     setDpMethod(o.dp_method ?? 'Cash');
     setCashGiven('');
+    setIsDelivery(!!o.is_delivery);
+    setDeliveryAddress(o.delivery_address ?? '');
+    setDeliveryFee(o.delivery_fee ? String(o.delivery_fee) : '');
     if (o.pickup_at) {
       const d = new Date(o.pickup_at);
       setScheduleMode('LATER'); setPickupDate(toDateInput(d)); setPickupTime(toTimeInput(d));
@@ -140,14 +151,21 @@ export function useCart() {
   /** Kolom jadwal untuk Supabase. Hanya dikirim kalau perlu (aman walau kolom belum dibuat). */
   const pickupPayload = () => (pickupAt ? { pickup_at: pickupAt } : editingOrder?.pickup_at ? { pickup_at: null } : {});
 
+  /** Kolom antar untuk Supabase. Hanya dikirim kalau perlu (aman walau kolomnya belum dibuat). */
+  const deliveryPayload = () => {
+    if (isDelivery) return { is_delivery: true, delivery_address: deliveryAddress.trim() || null, delivery_fee: fee };
+    return editingOrder?.is_delivery ? { is_delivery: false, delivery_address: null, delivery_fee: 0 } : {};
+  };
+
   return {
     items, customerName, setCustomerName, orderNote, setOrderNote,
     paymentMethod, setPaymentMethod, cashGiven, setCashGiven,
     dpAmount, setDpAmount, dpMethod, setDpMethod,
     editingOrderId: editingOrder?.id ?? null,
-    total, dp, dpActive, dpLunas, change, remainder, effectivePayment,
+    subtotal, fee, total, dp, dpActive, dpLunas, change, remainder, effectivePayment,
     addItem, addCustom, changeQty, setQty, normalizeQty, editItem,
     scheduleMode, chooseNow, chooseLater, pickupDate, setPickupDate, pickupTime, setPickupTime, pickupAt, pickupPayload,
+    isDelivery, setIsDelivery, deliveryAddress, setDeliveryAddress, deliveryFee, setDeliveryFee, deliveryPayload,
     clear, loadOrder, validate, cleanItems, dpPayload,
   };
 }

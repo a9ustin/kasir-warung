@@ -7,6 +7,7 @@ import { useMenuData } from '../hooks/useMenuData';
 import { useOrders } from '../hooks/useOrders';
 import { usePrint } from '../hooks/usePrint';
 import { useToast } from '../hooks/useToast';
+import { rememberAddress } from '../lib/delivery';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
@@ -69,11 +70,13 @@ export default function KasirApp() {
       payment_method: cart.effectivePayment,
       ...cart.dpPayload(),
       ...cart.pickupPayload(),
+      ...cart.deliveryPayload(),
     };
     const { error } = cart.editingOrderId
       ? await supabase.from('orders').update(payload).eq('id', cart.editingOrderId)
       : await supabase.from('orders').insert([payload]);
     if (error) { console.error(error); return toast.show('Gagal proses!'); }
+    if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
     cart.clear(); switchTab('TRACKER'); toast.show('Dikirim ke dapur! 🍳');
   };
 
@@ -85,6 +88,7 @@ export default function KasirApp() {
       customer_name: cart.customerName,
       payment_method: cart.effectivePayment,
       pickup_at: cart.pickupAt,
+      ...(cart.isDelivery ? { is_delivery: true, delivery_address: cart.deliveryAddress.trim() || null, delivery_fee: cart.fee } : {}),
       order_note: cart.orderNote,
       items: toPrintItems(cart.items),
       total: cart.total,
@@ -111,8 +115,12 @@ export default function KasirApp() {
     const dpText = dp > 0
       ? `\nDP: ${rp(dp)}\n*${o.payment_method === 'DP' ? 'Sisa bayar' : 'Sisa (dilunasi)'}: ${rp(remainderOf(o))}*\n`
       : '';
-    const ambil = o.pickup_at ? `*Ambil: ${fmtPickup(o.pickup_at)}*\n\n` : '';
-    navigator.clipboard.writeText(`${ambil}${lines}\n\n*Total: ${rp(o.total)}*${dpText}\n\n*Terima Kasih!* 🙏`);
+    const fee = o.is_delivery ? Number(o.delivery_fee) || 0 : 0;
+    const antar = o.is_delivery ? `*Diantar${o.delivery_address ? ` ke: ${o.delivery_address}` : ''}*\n` : '';
+    const waktu = o.pickup_at ? `*${o.is_delivery ? 'Antar' : 'Ambil'}: ${fmtPickup(o.pickup_at)}*\n` : '';
+    const ambil = antar || waktu ? `${antar}${waktu}\n` : '';
+    const feeText = fee > 0 ? `\nOngkir: ${rp(fee)}` : '';
+    navigator.clipboard.writeText(`${ambil}${lines}${feeText}\n\n*Total: ${rp(o.total)}*${dpText}\n\n*Terima Kasih!* 🙏`);
     toast.show('Disalin!');
   };
 
