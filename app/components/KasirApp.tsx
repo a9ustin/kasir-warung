@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
 import { useCart } from '../hooks/useCart';
 import { useConfirm } from '../hooks/useConfirm';
+import { useIncoming } from '../hooks/useIncoming';
 import { useMenuData } from '../hooks/useMenuData';
 import { useOrders } from '../hooks/useOrders';
 import { useOutbox } from '../hooks/useOutbox';
@@ -11,6 +12,8 @@ import { useToast } from '../hooks/useToast';
 import { rememberAddress } from '../lib/delivery';
 import { isNetworkError, saveOrder } from '../lib/orders-api';
 import { nextQueueNo } from '../lib/queue';
+import type { ItemEdit } from '../lib/incoming';
+import type { Incoming } from '../lib/self-order';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
@@ -20,6 +23,7 @@ import CardSheet from './CardSheet';
 import SyncBanner from './SyncBanner';
 import ConfirmDialog from './ConfirmDialog';
 import ScheduleBanner from './ScheduleBanner';
+import IncomingTab from './incoming/IncomingTab';
 import KasirTab from './kasir/KasirTab';
 import MasterTab from './master/MasterTab';
 import Navbar from './Navbar';
@@ -27,7 +31,7 @@ import RekapTab from './rekap/RekapTab';
 import Toasts from './Toasts';
 import TrackerTab from './tracker/TrackerTab';
 
-const TABS: Tab[] = ['KASIR', 'TRACKER', 'REKAP', 'MASTER'];
+const TABS: Tab[] = ['KASIR', 'MASUK', 'TRACKER', 'REKAP', 'MASTER'];
 
 export default function KasirApp() {
   const [activeTab, setActiveTab] = useState<Tab>('KASIR');
@@ -42,6 +46,7 @@ export default function KasirApp() {
   const menu = useMenuData();
   const orders = useOrders();
   const outbox = useOutbox(() => orders.fetchOrders());
+  const incoming = useIncoming();
 
   // Pesanan dibatalkan tidak ikut dihitung; ditampilkan terpisah di tab Dapur
   const live = orders.orders.filter(o => !o.cancelled_at);
@@ -57,6 +62,25 @@ export default function KasirApp() {
       created_at: String(p.payload.created_at ?? p.queuedAt),
     })),
     cart.pickupAt ? new Date(cart.pickupAt) : new Date(),
+  );
+
+  // ── Pesanan masuk dari HP pelanggan ──
+  const acceptIncoming = async (inc: Incoming, edits: ItemEdit[]) => {
+    const r = await incoming.accept(inc, edits, () => nextQueueNo(
+      orders.orders,
+      outbox.pending.map(p => ({ queue_no: p.payload.queue_no as number | undefined, pickup_at: p.payload.pickup_at as string | null | undefined, created_at: String(p.payload.created_at ?? p.queuedAt) })),
+      new Date(),
+    ));
+    if (!r.ok) return toast.show(r.msg);
+    orders.fetchOrders();
+    toast.show(inc.add_to ? 'Tambahan digabung ke pesanan ✅' : `Diterima ✅ masuk Dapur${r.queueNo ? ` · #${r.queueNo}` : ''}`);
+  };
+  const rejectIncoming = async (inc: Incoming) => {
+    if (await incoming.reject(inc, inc.items)) toast.show('Pesanan ditolak'); else failMsg();
+  };
+  const finishTable = (code: string, unpaid: boolean) => confirm(
+    unpaid ? `${code} belum lunas. Tetap kosongkan meja?` : `Kosongkan ${code}? Pesanan berikutnya dari meja ini jadi pesanan baru.`,
+    async () => { if (await incoming.finishTable(code)) toast.show(`${code} kosong ✅`); else failMsg(); },
   );
 
   // Ingat tab terakhir (dibaca setelah mount supaya tidak bentrok dengan SSR)
@@ -178,7 +202,7 @@ export default function KasirApp() {
         autoReview={printer.autoReview} onAutoReview={printer.setAutoReview} />
 
       <div className="min-h-screen bg-[#FAF9F6] text-gray-900 font-sans pb-10">
-        <Navbar activeTab={activeTab} onSwitch={switchTab} onOpenCards={() => setCardsOpen(true)} />
+        <Navbar activeTab={activeTab} onSwitch={switchTab} onOpenCards={() => setCardsOpen(true)} badges={{ MASUK: incoming.pending.length }} />
         <SyncBanner online={outbox.online} pending={outbox.pending} onFlush={outbox.flush} />
 
         <div className="w-full px-4 md:px-8 max-w-7xl mx-auto">
@@ -186,6 +210,10 @@ export default function KasirApp() {
 
           {activeTab === 'KASIR' && (
             <KasirTab menu={menu} cart={cart} queueNo={queueNo} onSubmit={submitOrder} onPrint={printCart} toast={toast.show} />
+          )}
+
+          {activeTab === 'MASUK' && (
+            <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onFinish={finishTable} />
           )}
 
           {activeTab === 'TRACKER' && (

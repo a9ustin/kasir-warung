@@ -1,0 +1,185 @@
+'use client';
+import { useState } from 'react';
+import { rp } from '../../lib/format';
+import { HOURS } from '../../lib/shop';
+import { initEdits, sumItems, unpricedCustom, applyEdits, type ItemEdit } from '../../lib/incoming';
+import type { Incoming } from '../../lib/self-order';
+import type { IncomingApi } from '../../hooks/useIncoming';
+import type { Order } from '../../types';
+
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return m < 1 ? 'baru saja' : m < 60 ? `${m} mnt lalu` : `${Math.floor(m / 60)} jam lalu`;
+};
+const vtext = (v?: { option_name: string }[]) => (v ?? []).map(x => x.option_name).join(', ');
+
+function IncomingCard({ inc, onAccept, onReject, busy }: {
+  inc: Incoming; busy: boolean;
+  onAccept: (edits: ItemEdit[]) => void; onReject: (items: Incoming['items']) => void;
+}) {
+  const [edits, setEdits] = useState<ItemEdit[]>(() => initEdits(inc.items));
+  const set = (i: number, p: Partial<ItemEdit>) => setEdits(e => e.map((x, j) => j === i ? { ...x, ...p } : x));
+  const edited = applyEdits(inc.items, edits);
+  const total = sumItems(edited);
+  const missing = unpricedCustom(edited).length;
+  const allRejected = edits.every(e => e.rejected);
+  const isAdd = !!inc.add_to;
+
+  return (
+    <div className={`rounded-3xl border-2 p-4 shadow-sm bg-white ${isAdd ? 'border-blue-300' : 'border-orange-300'}`}>
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-black text-lg">{inc.table_code}</span>
+            {isAdd && <span className="text-[10px] font-black bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">➕ TAMBAHAN</span>}
+            {inc.table_code === 'Kasir' && <span className="text-[10px] font-black bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{inc.service === 'PICKUP' ? 'Pick Up' : 'Dine In'}</span>}
+          </div>
+          {inc.customer_name && <p className="text-xs font-bold text-gray-500">{inc.customer_name}</p>}
+        </div>
+        <span className="text-[11px] font-bold text-gray-400 whitespace-nowrap">{ago(inc.created_at)}</span>
+      </div>
+      {inc.note && <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mb-2">📝 {inc.note}</p>}
+
+      <div className="divide-y divide-gray-50">
+        {inc.items.map((it, i) => {
+          const e = edits[i];
+          const needPrice = !!it.custom && !e.rejected && !(e.unit && e.unit > 0);
+          return (
+            <div key={i} className={`py-2.5 ${e.rejected ? 'opacity-50' : ''}`}>
+              <div className="flex justify-between gap-2">
+                <div className="min-w-0">
+                  <p className={`text-sm font-black leading-snug ${e.rejected ? 'line-through' : ''}`}>{it.name}{it.custom && <span className="ml-1 text-[10px] font-black text-amber-600">DI LUAR MENU</span>}</p>
+                  <p className="text-[11px] font-bold text-gray-500">{[vtext(it.variants), it.takeaway ? '🥡 bungkus' : '🍽️ di sini', it.note ? `“${it.note}”` : ''].filter(Boolean).join(' · ')}</p>
+                </div>
+                <button onClick={() => set(i, { rejected: !e.rejected })}
+                  className={`shrink-0 self-start text-[11px] font-black px-2.5 py-1 rounded-lg ${e.rejected ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600'}`}>
+                  {e.rejected ? '↩ Batal' : 'Tolak item'}
+                </button>
+              </div>
+              {!e.rejected && (
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div className="flex items-center bg-gray-100 rounded-xl">
+                    <button onClick={() => set(i, { qty: Math.max(1, e.qty - 1) })} className="w-8 h-8 font-black text-gray-700">−</button>
+                    <span className="w-6 text-center font-black text-sm">{e.qty}</span>
+                    <button onClick={() => set(i, { qty: Math.min(99, e.qty + 1) })} className="w-8 h-8 font-black text-gray-700">+</button>
+                  </div>
+                  <span className="text-xs font-bold text-gray-400">×</span>
+                  <input type="number" inputMode="numeric" value={e.unit ?? ''} placeholder={needPrice ? 'isi harga' : 'harga'}
+                    onChange={ev => set(i, { unit: ev.target.value === '' ? null : Math.max(0, Number(ev.target.value)) })}
+                    className={`w-28 rounded-xl px-2.5 py-1.5 text-sm font-black outline-none border-2 ${needPrice ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-gray-50 focus:border-orange-500'}`} />
+                  <span className="text-xs font-black text-gray-700 ml-auto">{rp((e.unit ?? 0) * e.qty)}</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex items-baseline justify-between mt-2 mb-3">
+        <span className="text-xs font-bold text-gray-500">Total</span>
+        <span className="font-black text-xl">{rp(total)}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <button disabled={busy} onClick={() => onReject(inc.items)} className="col-span-1 bg-red-50 text-red-600 font-black py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-50">Tolak semua</button>
+        <button disabled={busy || allRejected || missing > 0} onClick={() => onAccept(edits)}
+          className="col-span-2 bg-green-600 disabled:bg-gray-300 text-white font-black py-3 rounded-2xl text-sm active:scale-95">
+          {allRejected ? 'Semua item ditolak' : missing > 0 ? `Isi ${missing} harga dulu` : '✅ Terima'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function IncomingTab({ api, orders, onAccept, onReject, onFinish }: {
+  api: IncomingApi; orders: Order[];
+  onAccept: (inc: Incoming, edits: ItemEdit[]) => Promise<void>;
+  onReject: (inc: Incoming) => Promise<void>;
+  onFinish: (tableCode: string, unpaid: boolean) => void;
+}) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date())) % 24;
+  const inHours = hour >= HOURS.open && hour < HOURS.close;
+  const on = !api.manualOff && inHours;
+
+  const mains = api.rows.filter(r => r.status === 'accepted' && !r.add_to && r.source === 'MEJA');
+  const byTable = new Map<string, Incoming>();
+  for (const m of mains) byTable.set(m.table_code, m); // yang terbaru menang
+  const active = [...byTable.values()];
+
+  const wrap = (id: string, fn: () => Promise<void>) => async () => { setBusyId(id); try { await fn(); } finally { setBusyId(null); } };
+
+  return (
+    <div className="pt-5 space-y-6">
+      {!api.available && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold rounded-2xl p-4">
+          Fitur pesan dari HP belum aktif. Jalankan <code>supabase-pesan-sendiri.sql</code> di Supabase (SQL Editor → Run), lalu muat ulang.
+        </div>
+      )}
+
+      <div className="bg-white rounded-3xl border p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-black">Pesan dari HP pelanggan: <span className={on ? 'text-green-600' : 'text-gray-500'}>{on ? 'AKTIF' : 'MATI'}</span></p>
+            <p className="text-xs font-bold text-gray-400">
+              {api.manualOff ? 'Dimatikan manual.' : inHours ? `Otomatis aktif ${String(HOURS.open).padStart(2, '0')}.00–${String(HOURS.close).padStart(2, '0')}.00.` : 'Di luar jam buka, otomatis mati.'}
+            </p>
+          </div>
+          <button onClick={() => api.setManualOff(!api.manualOff)}
+            className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.manualOff ? 'bg-green-600 text-white' : 'bg-red-50 text-red-600'}`}>
+            {api.manualOff ? 'Nyalakan' : 'Matikan'}
+          </button>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={() => { api.unlock(); setTimeout(api.beep, 150); }}
+            className={`text-xs font-black px-3 py-2 rounded-xl ${api.soundReady ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-800'}`}>
+            {api.soundReady ? '🔔 Tes bunyi' : '🔔 Ketuk untuk mengaktifkan bunyi'}
+          </button>
+          <a href="/cetak-qr" target="_blank" rel="noreferrer" className="text-xs font-black px-3 py-2 rounded-xl bg-gray-100 text-gray-600">🖨️ Cetak QR meja</a>
+        </div>
+        <p className="text-[11px] text-gray-400 font-medium">Biarkan web kasir tetap terbuka di HP/laptop supaya bunyi pesanan masuk terdengar. Layar dijaga tetap menyala.</p>
+      </div>
+
+      <section>
+        <h2 className="font-black text-lg mb-3">📥 Menunggu konfirmasi {api.pending.length > 0 && <span className="text-orange-600">({api.pending.length})</span>}</h2>
+        {api.pending.length === 0 ? (
+          <p className="text-sm font-bold text-gray-400 bg-white border border-dashed rounded-3xl py-10 text-center">Belum ada pesanan masuk.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {api.pending.map(inc => (
+              <IncomingCard key={inc.id} inc={inc} busy={busyId === inc.id}
+                onAccept={edits => wrap(inc.id, () => onAccept(inc, edits))()}
+                onReject={() => wrap(inc.id, () => onReject(inc))()} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="font-black text-lg mb-3">🪑 Meja aktif</h2>
+        {active.length === 0 ? (
+          <p className="text-sm font-bold text-gray-400 bg-white border border-dashed rounded-3xl py-8 text-center">Tidak ada meja yang sedang dipakai lewat HP.</p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {active.map(m => {
+              const o = orders.find(x => x.id === m.order_id);
+              const unpaid = !o || o.payment_method === 'Belum Bayar' || o.payment_method === 'DP';
+              const st = !o ? '' : o.cancelled_at ? 'Dibatalkan' : o.status === 'To Do' ? '🍳 Dimasak' : o.status === 'In Progress' ? '🍳 Dimasak' : '✅ Selesai dimasak';
+              return (
+                <div key={m.id} className="bg-white border rounded-2xl p-3.5 shadow-sm">
+                  <div className="flex items-baseline justify-between">
+                    <p className="font-black">{m.table_code}</p>
+                    <p className="text-[11px] font-bold text-gray-400">{st}</p>
+                  </div>
+                  <p className="text-xs font-bold text-gray-500 truncate">{m.customer_name || 'tanpa nama'}</p>
+                  <p className="font-black text-lg mt-1">{o ? rp(o.total) : '—'}</p>
+                  <p className={`text-[11px] font-black ${unpaid ? 'text-red-500' : 'text-green-600'}`}>{o ? (unpaid ? (o.payment_method === 'DP' ? 'DP, belum lunas' : 'Belum bayar') : `Lunas · ${o.payment_method}`) : ''}</p>
+                  <button onClick={() => onFinish(m.table_code, unpaid)} className="mt-2.5 w-full bg-gray-900 text-white font-black text-sm py-2.5 rounded-xl active:scale-95">Selesai (kosongkan meja)</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

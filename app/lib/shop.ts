@@ -14,6 +14,9 @@ export const SHOP = {
   gmapsUrl: 'https://g.page/r/CTr-ydGxqukZEBM/review',
 };
 
+/** Alamat menu publik (dipakai di QR meja). Ganti kalau alamatnya berubah. */
+export const MENU_URL = 'https://kedaibusabarmenu.vercel.app';
+
 /** Jam buka (waktu Jakarta). Dipakai untuk label Buka/Tutup di menu publik. */
 export const HOURS = { open: 7, close: 19 };
 

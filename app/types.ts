@@ -55,5 +55,5 @@ export type CashClosing = {
   expected_cash: number; counted_cash: number; difference: number; note?: string | null;
 };
 
-export type Tab = 'KASIR' | 'TRACKER' | 'REKAP' | 'MASTER';
+export type Tab = 'KASIR' | 'MASUK' | 'TRACKER' | 'REKAP' | 'MASTER';
 export type MasterSubTab = 'MENU' | 'VARIAN';

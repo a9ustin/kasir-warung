@@ -3,7 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
 import { HOURS, SHOP } from '../lib/shop';
+import {
+  detectTable, fetchSoState, loadActive, placeOrder, saveActive,
+  type ActiveOrder, type CartPayloadItem, type SoState, type TableDef,
+} from '../lib/self-order';
 import type { MenuItem, MenuVariantGroup, VariantGroup, VariantOption } from '../types';
+import { estimate, loadCart, saveCart, type CartLine } from './cart';
+import CartSheet from './CartSheet';
+import ItemSheet from './ItemSheet';
+import StatusSheet from './StatusSheet';
 
 const CATEGORY_ORDER = ['Nasi', 'Ala Carte', 'Snack', 'Minuman', 'Tambahan', 'Rokok', 'Sembako'];
 
@@ -34,6 +42,38 @@ export default function PublicMenu() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<MenuItem | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
+
+  // ── pesan sendiri ──
+  const [table, setTable] = useState<TableDef | null>(null);
+  const [so, setSo] = useState<SoState | null>(null);
+  const [lines, setLinesState] = useState<CartLine[]>([]);
+  const [active, setActive] = useState<ActiveOrder | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [addTo, setAddTo] = useState<string | null>(null);
+  const [service, setService] = useState<'DINE' | 'PICKUP'>('DINE');
+  const [name, setName] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const [toast, setToast] = useState('');
+
+  const setLines = (fn: (p: CartLine[]) => CartLine[]) => setLinesState(p => { const n = fn(p); saveCart(n); return n; });
+
+  useEffect(() => {
+    setTable(detectTable()); setLinesState(loadCart()); setActive(loadActive());
+    try { setName(localStorage.getItem('kbsName') || ''); } catch { /* abaikan */ }
+  }, []);
+
+  // status buka/tutup dari server (jam otomatis + tombol OFF kasir)
+  useEffect(() => {
+    if (!table) return;
+    let alive = true;
+    const load = () => fetchSoState().then(r => { if (alive) setSo(r); });
+    load();
+    const t = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [table]);
 
   useEffect(() => {
     setMinutes(jakartaMinutes());
@@ -71,6 +111,38 @@ export default function PublicMenu() {
   }, [menus, query]);
 
   const open = minutes !== null && minutes >= HOURS.open * 60 && minutes < HOURS.close * 60;
+  const canOrder = !!table && so?.open === true;
+  const isKasirTable = table?.code === 'kasir';
+  const forcePickup = addTo ? false : isKasirTable && service === 'PICKUP';
+  const cart = estimate(lines);
+
+  const finishActive = () => { saveActive(null); setActive(null); setStatusOpen(false); setAddTo(null); };
+  const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2200); };
+
+  const addLine = (l: CartLine) => {
+    setLines(p => {
+      const i = p.findIndex(x => x.key === l.key);
+      return i === -1 ? [...p, l] : p.map((x, j) => j === i ? { ...x, qty: Math.min(20, x.qty + l.qty) } : x);
+    });
+    setSelected(null);
+    showToast(`${l.name} masuk keranjang`);
+  };
+
+  const submit = async () => {
+    if (!table || lines.length === 0 || busy) return;
+    setBusy(true); setOrderError('');
+    const items: CartPayloadItem[] = lines.map(l => l.custom
+      ? { custom: true, name: l.name, qty: l.qty, note: l.note, takeaway: l.takeaway }
+      : { menu_id: l.menu_id!, qty: l.qty, note: l.note, takeaway: l.takeaway, variants: l.variants.map(v => ({ group_id: v.group_id, option_name: v.option_name })) });
+    const res = await placeOrder({
+      table: table.label, service: isKasirTable ? service : 'DINE', name: addTo ? '' : name, note: orderNote, items, addTo,
+    });
+    setBusy(false);
+    if (res.error || !res.id) return setOrderError(res.error ?? 'Gagal mengirim pesanan.');
+    try { if (name.trim()) localStorage.setItem('kbsName', name.trim()); } catch { /* abaikan */ }
+    if (!addTo) { const a = { id: res.id, table: table.label, at: Date.now() }; saveActive(a); setActive(a); }
+    setAddTo(null); setLines(() => []); setOrderNote(''); setCartOpen(false); setStatusOpen(true);
+  };
   const variantsOf = (m: MenuItem) =>
     links.filter(l => l.menu_id === m.id)
       .map(l => groups.find(g => g.id === l.group_id))
@@ -79,7 +151,7 @@ export default function PublicMenu() {
       .filter(x => x.opts.length > 0);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-gray-900 pb-16">
+    <div className="min-h-screen bg-[#FAF9F6] text-gray-900 pb-28">
       <header className="bg-white border-b border-gray-100 px-4 pt-6 pb-4">
         <div className="max-w-2xl mx-auto flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,6 +167,22 @@ export default function PublicMenu() {
           </div>
         </div>
       </header>
+
+      {table ? (
+        <div className={`px-4 py-2.5 text-center text-xs font-black ${canOrder ? 'bg-orange-600 text-white' : 'bg-gray-800 text-white'}`}>
+          {so === null ? `${isKasirTable ? 'Pesan di kasir' : `Meja ${table.label}`}...`
+            : canOrder ? (isKasirTable ? '🛒 Pesan di kasir: pilih menu lalu kirim' : `🍽️ ${table.label} · pilih menu lalu kirim pesanan`)
+            : so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏'
+            : `Pesan dari HP dibuka ${jam(so.open_hour)}–${jam(so.close_hour)}. Silakan pesan ke kasir 🙏`}
+        </div>
+      ) : (
+        <p className="px-4 py-2 text-center text-[11px] font-bold text-gray-500 bg-gray-100">Mau pesan lewat HP? Scan QR yang ada di meja atau di kasir ya.</p>
+      )}
+      {active && !statusOpen && (
+        <button onClick={() => setStatusOpen(true)} className="w-full px-4 py-2.5 text-center text-xs font-black bg-green-600 text-white">
+          🔔 Lihat status pesananmu ({active.table})
+        </button>
+      )}
 
       <div className="sticky top-0 z-20 bg-[#FAF9F6]/95 backdrop-blur border-b border-gray-100 px-4 py-3">
         <div className="max-w-2xl mx-auto">
@@ -150,44 +238,31 @@ export default function PublicMenu() {
       </main>
 
       {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={() => setSelected(null)}>
-          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <div className="relative">
-              <div className="w-full aspect-[4/3] bg-orange-50 flex items-center justify-center text-6xl overflow-hidden sm:rounded-t-3xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {selected.image_url ? <img src={selected.image_url} alt={selected.name} className="w-full h-full object-cover" /> : '🍽️'}
-              </div>
-              <button onClick={() => setSelected(null)} aria-label="Tutup" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-gray-600 text-xl font-black shadow">×</button>
-            </div>
-            <div className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="font-black text-xl leading-snug">{selected.name}</h3>
-                <p className="font-black text-lg text-orange-600 whitespace-nowrap">{rp(selected.price)}</p>
-              </div>
-              {selected.is_sold_out && <p className="mt-2 inline-block text-xs font-black bg-red-500 text-white px-3 py-1 rounded-full">Sedang habis</p>}
-              {selected.description && <p className="text-sm text-gray-600 font-medium mt-2 leading-relaxed">{selected.description}</p>}
-
-              {variantsOf(selected).map(({ group, opts }) => (
-                <div key={group.id} className="mt-4">
-                  <p className="text-[11px] font-black text-gray-400 uppercase tracking-wider mb-1.5">{group.name}{group.is_required ? ' · pilih salah satu' : ''}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {opts.map(o => (
-                      <span key={o.id} className="text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5">
-                        {o.option_name} <span className={o.price_add > 0 ? 'text-orange-600' : o.price_add < 0 ? 'text-green-600' : 'text-gray-400'}>{o.price_add !== 0 && priceDelta(o.price_add)}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              <a href={`https://wa.me/${SHOP.phoneIntl}?text=${encodeURIComponent(`Halo ${SHOP.name}, saya mau pesan: ${selected.name}`)}`} target="_blank" rel="noreferrer"
-                className="mt-6 block text-center bg-green-600 text-white font-black py-3.5 rounded-2xl active:scale-95">
-                Pesan lewat WhatsApp
-              </a>
-            </div>
-          </div>
-        </div>
+        <ItemSheet item={selected} variants={variantsOf(selected)} canOrder={canOrder} forcePickup={forcePickup}
+          hint={!table ? 'Scan QR di meja atau kasir untuk memesan lewat HP.' : so && !canOrder ? 'Pesan dari HP sedang ditutup.' : undefined}
+          onAdd={addLine} onClose={() => setSelected(null)} />
       )}
+
+      {cartOpen && table && (
+        <CartSheet lines={lines} setLines={setLines} tableLabel={table.label} isKasirTable={isKasirTable}
+          service={service} setService={setService} adding={!!addTo}
+          name={name} setName={setName} note={orderNote} setNote={setOrderNote}
+          busy={busy} error={orderError} onSubmit={submit} onClose={() => setCartOpen(false)} />
+      )}
+
+      {statusOpen && active && (
+        <StatusSheet id={active.id} onClose={() => setStatusOpen(false)} onFinish={finishActive}
+          onAddMore={() => { setAddTo(active.id); setStatusOpen(false); setCartOpen(true); setOrderError(''); }} />
+      )}
+
+      {canOrder && !cartOpen && !statusOpen && !selected && (lines.length > 0 || addTo) && (
+        <button onClick={() => { setOrderError(''); setCartOpen(true); }}
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md bg-orange-600 text-white rounded-2xl shadow-xl px-5 py-3.5 flex items-center justify-between active:scale-95">
+          <span className="font-black text-sm">🛒 {cart.count} item{addTo ? ' (tambahan)' : ''}</span>
+          <span className="font-black text-sm">{rp(cart.total)}{cart.hasCustom ? ' + menyusul' : ''} · Lihat</span>
+        </button>
+      )}
+      {toast && !cartOpen && !statusOpen && <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[45] bg-gray-900 text-white text-xs font-black px-4 py-2.5 rounded-full shadow-lg">{toast}</div>}
     </div>
   );
 }
