@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { makeCartKey } from '../../lib/format';
+import { makeCartKey, priceDelta } from '../../lib/format';
 import type { CartItem, MenuItem, OrderType, SelectedVariant, VariantGroup, VariantOption } from '../../types';
 
 export default function VariantModal({ menu, defaultOrderType, groups, options, menuGroupIds, onAdd, onClose }: {
@@ -65,8 +65,8 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
                       </div>
                       <span className={`font-semibold text-sm ${isSelected ? 'text-orange-700' : 'text-gray-700'}`}>{opt.option_name}</span>
                     </div>
-                    <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : 'text-gray-400'}`}>
-                      {opt.price_add > 0 ? `+Rp ${opt.price_add.toLocaleString('id-ID')}` : 'Gratis'}
+                    <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                      {priceDelta(opt.price_add)}
                     </span>
                   </button>
                 );

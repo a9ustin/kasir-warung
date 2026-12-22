@@ -6,6 +6,7 @@ import type { ConfirmFn } from '../../hooks/useConfirm';
 import type { ToastFn } from '../../hooks/useToast';
 import type { MenuItem, VariantGroup } from '../../types';
 import ModernInput from '../ModernInput';
+import MenuDetailSheet from './MenuDetailSheet';
 
 type SortKey = 'id' | 'name' | 'price' | 'category';
 const DEFAULT_CATEGORIES = ['Nasi', 'Ala Carte', 'Snack', 'Minuman', 'Tambahan', 'Rokok', 'Sembako'];
@@ -32,6 +33,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
   const [newCategory, setNewCategory] = useState('Nasi');
   const [newCategoryInput, setNewCategoryInput] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailFor, setDetailFor] = useState<MenuItem | null>(null);
 
   const addCategory = () => {
     const trimmed = newCategoryInput.trim();
@@ -97,6 +99,10 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
 
   return (
     <div className="space-y-5">
+      {detailFor && (
+        <MenuDetailSheet menu={detailFor} toast={toast} onClose={() => setDetailFor(null)}
+          onSaved={m => setMenuList(prev => prev.map(x => x.id === m.id ? m : x))} />
+      )}
       <div className="bg-white p-5 rounded-3xl border shadow-sm">
         <h3 className="font-black text-lg mb-4">Tambah Menu Baru</h3>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -132,6 +138,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-gray-50"><tr className="text-xs font-black text-gray-400 uppercase border-b">
+              <th className="p-4">Foto</th>
               <th className="p-4 cursor-pointer" onClick={() => toggleSort('category')}>Kategori</th>
               <th className="p-4 cursor-pointer" onClick={() => toggleSort('name')}>Nama</th>
               <th className="p-4">Harga</th>
@@ -147,6 +154,13 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
                 return (
                   <React.Fragment key={m.id}>
                     <tr className="border-b hover:bg-gray-50 transition-colors">
+                      <td className="p-4">
+                        <button onClick={() => setDetailFor(m)} title="Foto, deskripsi & tampilan menu publik" className="relative w-11 h-11 rounded-xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center text-lg hover:border-orange-400">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {m.image_url ? <img src={m.image_url} alt="" className="w-full h-full object-cover" /> : '📷'}
+                          {m.is_visible === false && <span className="absolute inset-0 bg-white/70 flex items-center justify-center text-sm">🙈</span>}
+                        </button>
+                      </td>
                       <td className="p-4">
                         {isEditing
                           ? <select value={editCategory} onChange={e => setEditCategory(e.target.value)} className="border-2 border-orange-300 rounded-lg p-1 outline-none font-bold text-sm">{catOptions}</select>
@@ -185,7 +199,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
                     </tr>
                     {isExpanded && (
                       <tr className="bg-blue-50/40">
-                        <td colSpan={6} className="px-6 py-4">
+                        <td colSpan={7} className="px-6 py-4">
                           <p className="text-xs font-black text-blue-700 uppercase tracking-wider mb-3">Hubungkan varian ke: <span className="text-gray-700 normal-case font-bold">{m.name}</span></p>
                           <div className="flex flex-wrap gap-2">
                             {variantGroups.length === 0 && <p className="text-xs text-gray-400">Belum ada grup varian.</p>}

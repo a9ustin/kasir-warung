@@ -6,6 +6,7 @@ import type { ConfirmFn } from '../../hooks/useConfirm';
 import type { ToastFn } from '../../hooks/useToast';
 import type { VariantGroup } from '../../types';
 import ModernInput from '../ModernInput';
+import { priceDelta } from '../../lib/format';
 
 export default function VariantManager({ data, toast, confirm }: { data: MenuData; toast: ToastFn; confirm: ConfirmFn }) {
   const { menuList, variantGroups, setVariantGroups, variantOptions, setVariantOptions, menuVariantGroups, setMenuVariantGroups } = data;
@@ -98,7 +99,7 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
                   {opts.map(opt => (
                     <div key={opt.id} className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
                       <span className="font-semibold text-sm text-gray-800">{opt.option_name}</span>
-                      {opt.price_add > 0 ? <span className="text-orange-600 font-bold text-xs">+Rp {opt.price_add.toLocaleString('id-ID')}</span> : <span className="text-gray-400 text-xs">Gratis</span>}
+                      <span className={`font-bold text-xs ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>{priceDelta(opt.price_add)}</span>
                       <button onClick={() => deleteOption(opt.id)} className="text-red-400 hover:text-red-600 font-black ml-1">×</button>
                     </div>
                   ))}

@@ -1,4 +1,12 @@
-export type MenuItem = { id: string; name: string; price: number; category: string; is_sold_out?: boolean | null };
+export type MenuItem = {
+  id: string; name: string; price: number; category: string; is_sold_out?: boolean | null;
+  /** Foto menu (Supabase Storage, bucket menu-photos). */
+  image_url?: string | null;
+  description?: string | null;
+  /** false = disembunyikan dari menu publik (tetap ada di kasir). */
+  is_visible?: boolean | null;
+  sort_order?: number | null;
+};
 export type VariantGroup = { id: string; name: string; is_required: boolean };
 export type VariantOption = { id: string; group_id: string; option_name: string; price_add: number };
 export type MenuVariantGroup = { id: string; menu_id: string; group_id: string };

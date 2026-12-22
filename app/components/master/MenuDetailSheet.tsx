@@ -1,0 +1,107 @@
+'use client';
+import { useRef, useState } from 'react';
+import { supabase } from '../../supabase';
+import { resizeToBlob } from '../../lib/image';
+import type { ToastFn } from '../../hooks/useToast';
+import type { MenuItem } from '../../types';
+
+const BUCKET = 'menu-photos';
+
+/** Foto, deskripsi, tampil/sembunyi, dan urutan satu menu (untuk menu publik). */
+export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
+  menu: MenuItem; onClose: () => void; onSaved: (m: MenuItem) => void; toast: ToastFn;
+}) {
+  const [imageUrl, setImageUrl] = useState<string | null>(menu.image_url ?? null);
+  const [description, setDescription] = useState(menu.description ?? '');
+  const [visible, setVisible] = useState(menu.is_visible !== false);
+  const [sortOrder, setSortOrder] = useState(String(menu.sort_order ?? 0));
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pathOf = (url: string | null | undefined) => {
+    const m = url ? new RegExp(`/${BUCKET}/([^?]+)`).exec(url) : null;
+    return m ? decodeURIComponent(m[1]) : null;
+  };
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const blob = await resizeToBlob(file);
+      const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${menu.id}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
+      if (error) throw error;
+      setImageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+      toast('Foto terunggah, tekan Simpan 📷');
+    } catch (e) {
+      console.error(e);
+      toast('Gagal unggah foto. Sudah jalankan SQL menu digital?');
+    } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  };
+
+  const save = async () => {
+    setBusy(true);
+    const patch = { image_url: imageUrl, description: description.trim() || null, is_visible: visible, sort_order: parseInt(sortOrder) || 0 };
+    const { error } = await supabase.from('menus').update(patch).eq('id', menu.id);
+    setBusy(false);
+    if (error) { console.error(error); return toast('Gagal menyimpan. Sudah jalankan SQL menu digital?'); }
+    // hapus foto lama yang sudah tidak dipakai (kalau gagal, tidak masalah)
+    const old = pathOf(menu.image_url);
+    if (old && menu.image_url !== imageUrl) supabase.storage.from(BUCKET).remove([old]).catch(() => {});
+    onSaved({ ...menu, ...patch });
+    toast('Tersimpan ✅');
+    onClose();
+  };
+
+  const input = 'w-full bg-gray-50 border-2 border-gray-200 focus:border-orange-500 rounded-xl p-3 text-sm font-bold text-gray-900 outline-none';
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto text-gray-900" onClick={e => e.stopPropagation()}>
+        <div className="px-5 pt-5 pb-3 flex justify-between items-center border-b border-gray-100">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Tampilan menu publik</p>
+            <h2 className="font-black text-lg truncate">{menu.name}</h2>
+          </div>
+          <button onClick={onClose} className="text-gray-400 text-3xl leading-none">×</button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div>
+            <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-2">Foto</p>
+            <div className="flex items-center gap-4">
+              <div className="w-28 h-28 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center text-3xl shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {imageUrl ? <img src={imageUrl} alt="" className="w-full h-full object-cover" /> : '🍽️'}
+              </div>
+              <div className="space-y-2">
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => pick(e.target.files?.[0])} />
+                <button disabled={busy} onClick={() => fileRef.current?.click()} className="block bg-orange-600 text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-60">{busy ? 'Memproses...' : imageUrl ? 'Ganti foto' : '📷 Pilih foto'}</button>
+                {imageUrl && <button disabled={busy} onClick={() => setImageUrl(null)} className="block text-xs font-black text-red-500">Hapus foto</button>}
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400 mt-1.5">Foto otomatis dikecilkan. Foto persegi / mendekati persegi paling bagus.</p>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Deskripsi singkat</p>
+            <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Contoh: Nasi urap sayur, ayam bakar paha, sambal terasi." className={`${input} resize-none`} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Urutan</p>
+              <input type="number" value={sortOrder} onChange={e => setSortOrder(e.target.value)} className={input} />
+              <p className="text-[10px] text-gray-400 mt-1">Angka kecil tampil lebih atas.</p>
+            </div>
+            <label className="flex items-center gap-2.5 bg-gray-50 border-2 border-gray-200 rounded-xl p-3 cursor-pointer self-start mt-5">
+              <input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} className="w-5 h-5 accent-orange-600" />
+              <span className="text-xs font-black">Tampil di menu publik</span>
+            </label>
+          </div>
+
+          <button disabled={busy} onClick={save} className="w-full bg-gray-900 text-white font-black py-3.5 rounded-2xl active:scale-95 disabled:opacity-60">Simpan</button>
+        </div>
+      </div>
+    </div>
+  );
+}

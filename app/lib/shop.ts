@@ -14,6 +14,12 @@ export const SHOP = {
   gmapsUrl: 'https://g.page/r/CTr-ydGxqukZEBM/review',
 };
 
+/** Jam buka (waktu Jakarta). Dipakai untuk label Buka/Tutup di menu publik. */
+export const HOURS = { open: 7, close: 19 };
+
+/** Alamat web yang namanya memuat "menu" atau "order" (misal kbs-menu.vercel.app) langsung menampilkan menu publik, bukan kasir. */
+export const isMenuHost = (host: string | null | undefined) => /^[^.:]*(menu|order)/i.test(host ?? '');
+
 export const waLink = () => `https://wa.me/${SHOP.phoneIntl}`;
 
 export const REVIEW = {
