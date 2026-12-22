@@ -19,6 +19,7 @@ function chime(ctx: AudioContext) {
   });
 }
 
+export type BlockedClient = { client_token: string; blocked_at: string; note: string };
 export type AcceptResult = { ok: true; queueNo?: number | null } | { ok: false; msg: string };
 
 /**
@@ -29,6 +30,9 @@ export function useIncoming() {
   const [rows, setRows] = useState<Incoming[]>([]);
   const [available, setAvailable] = useState(true);
   const [manualOff, setManualOffState] = useState(false);
+  const [strict, setStrictState] = useState(false);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [blocked, setBlocked] = useState<BlockedClient[]>([]);
   const [soundReady, setSoundReady] = useState(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -42,19 +46,31 @@ export function useIncoming() {
   }, []);
 
   const fetchSwitch = useCallback(async () => {
-    const { data } = await supabase.from('app_settings').select('value').eq('key', 'self_order_off').maybeSingle();
-    setManualOffState(data?.value === '1');
+    const { data } = await supabase.from('app_settings').select('key,value').in('key', ['self_order_off', 'tables_need_open']);
+    setManualOffState(!!data?.some(r => r.key === 'self_order_off' && r.value === '1'));
+    setStrictState(!!data?.some(r => r.key === 'tables_need_open' && r.value === '1'));
+  }, []);
+
+  /** Meja yang sedang dibuka kasir + HP yang diblokir. */
+  const fetchExtra = useCallback(async () => {
+    const since = new Date(Date.now() - 4 * 3600000).toISOString();
+    const [o, b] = await Promise.all([
+      supabase.from('opened_tables').select('table_code').gte('opened_at', since),
+      supabase.from('blocked_clients').select('*').order('blocked_at', { ascending: false }),
+    ]);
+    if (!o.error) setOpened((o.data ?? []).map(r => r.table_code as string));
+    if (!b.error) setBlocked((b.data ?? []) as BlockedClient[]);
   }, []);
 
   useEffect(() => {
-    fetchRows(); fetchSwitch();
+    fetchRows(); fetchSwitch(); fetchExtra();
     let t: ReturnType<typeof setTimeout>;
     const ch = supabase.channel('incoming-rt').on('postgres_changes', { event: '*', schema: 'public', table: 'incoming_orders' }, () => {
       clearTimeout(t); t = setTimeout(fetchRows, 300);
     }).subscribe();
-    const poll = setInterval(fetchRows, 20000);
+    const poll = setInterval(() => { fetchRows(); fetchSwitch(); fetchExtra(); }, 20000);
     return () => { supabase.removeChannel(ch); clearTimeout(t); clearInterval(poll); };
-  }, [fetchRows, fetchSwitch]);
+  }, [fetchRows, fetchSwitch, fetchExtra]);
 
   // ── bunyi: aktif setelah layar diketuk sekali (aturan browser) ──
   const unlock = useCallback(() => {
@@ -178,10 +194,41 @@ export function useIncoming() {
   /** Meja selesai (pelanggan pergi): pesanan berikutnya dari meja ini jadi pesanan baru. */
   const finishTable = async (tableCode: string): Promise<boolean> => {
     const { error } = await supabase.from('incoming_orders').update({ status: 'done' }).eq('table_code', tableCode).eq('status', 'accepted');
-    fetchRows();
+    await supabase.from('opened_tables').delete().eq('table_code', tableCode);
+    fetchRows(); fetchExtra();
     return !error;
   };
 
-  return { rows, pending, available, manualOff, setManualOff, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
+  // ── mode ketat: meja harus dibuka kasir ──
+  const setStrict = async (on: boolean): Promise<boolean> => {
+    const prev = strict; setStrictState(on);
+    const { error } = await supabase.from('app_settings').upsert({ key: 'tables_need_open', value: on ? '1' : '', updated_at: new Date().toISOString() });
+    if (error) { console.error(error); setStrictState(prev); return false; }
+    return true;
+  };
+  const openTable = async (code: string): Promise<boolean> => {
+    const { error } = await supabase.from('opened_tables').upsert({ table_code: code, opened_at: new Date().toISOString() });
+    fetchExtra(); return !error;
+  };
+  const closeTable = async (code: string): Promise<boolean> => {
+    const { error } = await supabase.from('opened_tables').delete().eq('table_code', code);
+    fetchExtra(); return !error;
+  };
+
+  // ── blokir HP pengirim pesanan iseng ──
+  const blockClient = async (inc: Incoming): Promise<boolean> => {
+    const note = `${inc.table_code}${inc.customer_name ? ` · ${inc.customer_name}` : ''} · ${new Date().toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    const b = await supabase.from('blocked_clients').upsert({ client_token: inc.client_token, note });
+    if (b.error) return false;
+    await supabase.from('incoming_orders').update({ status: 'rejected' }).eq('client_token', inc.client_token).eq('status', 'pending');
+    fetchRows(); fetchExtra();
+    return true;
+  };
+  const unblockClient = async (token: string): Promise<boolean> => {
+    const { error } = await supabase.from('blocked_clients').delete().eq('client_token', token);
+    fetchExtra(); return !error;
+  };
+
+  return { rows, pending, available, manualOff, setManualOff, strict, setStrict, opened, openTable, closeTable, blocked, blockClient, unblockClient, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
 }
 export type IncomingApi = ReturnType<typeof useIncoming>;

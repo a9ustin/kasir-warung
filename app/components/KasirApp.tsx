@@ -78,6 +78,18 @@ export default function KasirApp() {
   const rejectIncoming = async (inc: Incoming) => {
     if (await incoming.reject(inc, inc.items)) toast.show('Pesanan ditolak'); else failMsg();
   };
+  const blockIncoming = (inc: Incoming) => confirm(
+    `Tolak semua pesanan dari HP ini dan blokir? HP ini tidak bisa memesan lewat web lagi (bisa dibuka blokirnya nanti).`,
+    async () => { if (await incoming.blockClient(inc)) toast.show('HP diblokir 🚫'); else failMsg(); },
+  );
+  const unblockClient = async (token: string) => { if (await incoming.unblockClient(token)) toast.show('Blokir dibuka ✅'); else failMsg(); };
+  const toggleStrict = async () => {
+    const on = !incoming.strict;
+    if (await incoming.setStrict(on)) toast.show(on ? 'Meja harus dibuka kasir: HIDUP' : 'Meja harus dibuka kasir: MATI'); else failMsg();
+  };
+  const openTable = async (code: string, open: boolean) => {
+    if (await (open ? incoming.openTable(code) : incoming.closeTable(code))) toast.show(open ? `${code} dibuka ✅` : `${code} ditutup`); else failMsg();
+  };
   const finishTable = (code: string, unpaid: boolean) => confirm(
     unpaid ? `${code} belum lunas. Tetap kosongkan meja?` : `Kosongkan ${code}? Pesanan berikutnya dari meja ini jadi pesanan baru.`,
     async () => { if (await incoming.finishTable(code)) toast.show(`${code} kosong ✅`); else failMsg(); },
@@ -213,7 +225,8 @@ export default function KasirApp() {
           )}
 
           {activeTab === 'MASUK' && (
-            <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onFinish={finishTable} />
+            <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onBlock={blockIncoming} onUnblock={unblockClient}
+              onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} />
           )}
 
           {activeTab === 'TRACKER' && (

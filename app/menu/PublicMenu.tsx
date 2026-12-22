@@ -1,10 +1,10 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
 import { HOURS, SHOP } from '../lib/shop';
 import {
-  detectTable, fetchSoState, loadActive, placeOrder, saveActive,
+  detectTable, fetchTableState, loadActive, placeOrder, saveActive,
   type ActiveOrder, type CartPayloadItem, type SoState, type TableDef,
 } from '../lib/self-order';
 import type { MenuItem, MenuVariantGroup, VariantGroup, VariantOption } from '../types';
@@ -57,6 +57,7 @@ export default function PublicMenu() {
   const [busy, setBusy] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [toast, setToast] = useState('');
+  const reloadSo = useRef<() => void>(() => {});
 
   const setLines = (fn: (p: CartLine[]) => CartLine[]) => setLinesState(p => { const n = fn(p); saveCart(n); return n; });
 
@@ -69,10 +70,13 @@ export default function PublicMenu() {
   useEffect(() => {
     if (!table) return;
     let alive = true;
-    const load = () => fetchSoState().then(r => { if (alive) setSo(r); });
+    const load = () => fetchTableState(table.label).then(r => { if (alive) setSo(r); });
+    reloadSo.current = load;
     load();
-    const t = setInterval(load, 60000);
-    return () => { alive = false; clearInterval(t); };
+    const t = setInterval(load, 30000);
+    const vis = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, [table]);
 
   useEffect(() => {
@@ -111,12 +115,20 @@ export default function PublicMenu() {
   }, [menus, query]);
 
   const open = minutes !== null && minutes >= HOURS.open * 60 && minutes < HOURS.close * 60;
-  const canOrder = !!table && so?.open === true;
+  const tState = so?.table_state ?? 'free';
+  const canOrder = !!table && so?.open === true && !so?.blocked && (tState === 'free' || tState === 'mine');
+  /** Alasan tidak bisa memesan (null = bisa, atau belum tahu). */
+  const blockMsg = !table || !so ? null
+    : so.blocked ? 'HP ini tidak bisa memesan lewat web. Silakan pesan langsung ke kasir 🙏'
+    : !so.open ? (so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏' : `Pesan dari HP dibuka ${jam(so.open_hour)}–${jam(so.close_hour)}. Silakan pesan ke kasir 🙏`)
+    : tState === 'busy' ? 'Meja ini sedang dipakai pemesan lain. Kamu tetap bisa melihat menu 🙂'
+    : tState === 'closed' ? 'Meja ini belum dibuka. Panggil kasir untuk membuka meja ya 🙏'
+    : null;
   const isKasirTable = table?.code === 'kasir';
   const forcePickup = addTo ? false : isKasirTable && service === 'PICKUP';
   const cart = estimate(lines);
 
-  const finishActive = () => { saveActive(null); setActive(null); setStatusOpen(false); setAddTo(null); };
+  const finishActive = () => { saveActive(null); setActive(null); setStatusOpen(false); setAddTo(null); reloadSo.current(); };
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2200); };
 
   const addLine = (l: CartLine) => {
@@ -138,10 +150,11 @@ export default function PublicMenu() {
       table: table.label, service: isKasirTable ? service : 'DINE', name: addTo ? '' : name, note: orderNote, items, addTo,
     });
     setBusy(false);
-    if (res.error || !res.id) return setOrderError(res.error ?? 'Gagal mengirim pesanan.');
+    if (res.error || !res.id) { reloadSo.current(); return setOrderError(res.error ?? 'Gagal mengirim pesanan.'); }
     try { if (name.trim()) localStorage.setItem('kbsName', name.trim()); } catch { /* abaikan */ }
     if (!addTo) { const a = { id: res.id, table: table.label, at: Date.now() }; saveActive(a); setActive(a); }
     setAddTo(null); setLines(() => []); setOrderNote(''); setCartOpen(false); setStatusOpen(true);
+    reloadSo.current();
   };
   const variantsOf = (m: MenuItem) =>
     links.filter(l => l.menu_id === m.id)
@@ -172,8 +185,7 @@ export default function PublicMenu() {
         <div className={`px-4 py-2.5 text-center text-xs font-black ${canOrder ? 'bg-orange-600 text-white' : 'bg-gray-800 text-white'}`}>
           {so === null ? `${isKasirTable ? 'Pesan di kasir' : `Meja ${table.label}`}...`
             : canOrder ? (isKasirTable ? '🛒 Pesan di kasir: pilih menu lalu kirim' : `🍽️ ${table.label} · pilih menu lalu kirim pesanan`)
-            : so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏'
-            : `Pesan dari HP dibuka ${jam(so.open_hour)}–${jam(so.close_hour)}. Silakan pesan ke kasir 🙏`}
+            : blockMsg}
         </div>
       ) : (
         <p className="px-4 py-2 text-center text-[11px] font-bold text-gray-500 bg-gray-100">Mau pesan lewat HP? Scan QR yang ada di meja atau di kasir ya.</p>
@@ -239,7 +251,7 @@ export default function PublicMenu() {
 
       {selected && (
         <ItemSheet item={selected} variants={variantsOf(selected)} canOrder={canOrder} forcePickup={forcePickup}
-          hint={!table ? 'Scan QR di meja atau kasir untuk memesan lewat HP.' : so && !canOrder ? 'Pesan dari HP sedang ditutup.' : undefined}
+          hint={!table ? 'Scan QR di meja atau kasir untuk memesan lewat HP.' : blockMsg ?? undefined}
           onAdd={addLine} onClose={() => setSelected(null)} />
       )}
 

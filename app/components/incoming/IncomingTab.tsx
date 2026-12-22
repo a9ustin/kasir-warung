@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { rp } from '../../lib/format';
 import { HOURS } from '../../lib/shop';
 import { initEdits, sumItems, unpricedCustom, applyEdits, type ItemEdit } from '../../lib/incoming';
-import type { Incoming } from '../../lib/self-order';
+import { TABLES, type Incoming } from '../../lib/self-order';
 import type { IncomingApi } from '../../hooks/useIncoming';
 import type { Order } from '../../types';
 
@@ -13,9 +13,9 @@ const ago = (iso: string) => {
 };
 const vtext = (v?: { option_name: string }[]) => (v ?? []).map(x => x.option_name).join(', ');
 
-function IncomingCard({ inc, onAccept, onReject, busy }: {
+function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
   inc: Incoming; busy: boolean;
-  onAccept: (edits: ItemEdit[]) => void; onReject: (items: Incoming['items']) => void;
+  onAccept: (edits: ItemEdit[]) => void; onReject: (items: Incoming['items']) => void; onBlock: () => void;
 }) {
   const [edits, setEdits] = useState<ItemEdit[]>(() => initEdits(inc.items));
   const set = (i: number, p: Partial<ItemEdit>) => setEdits(e => e.map((x, j) => j === i ? { ...x, ...p } : x));
@@ -86,15 +86,20 @@ function IncomingCard({ inc, onAccept, onReject, busy }: {
           {allRejected ? 'Semua item ditolak' : missing > 0 ? `Isi ${missing} harga dulu` : '✅ Terima'}
         </button>
       </div>
+      <button disabled={busy} onClick={onBlock} className="mt-2 w-full text-[11px] font-black text-gray-400 hover:text-red-600 py-1.5">🚫 Tolak &amp; blokir HP ini (pesanan iseng)</button>
     </div>
   );
 }
 
-export default function IncomingTab({ api, orders, onAccept, onReject, onFinish }: {
+export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable }: {
   api: IncomingApi; orders: Order[];
   onAccept: (inc: Incoming, edits: ItemEdit[]) => Promise<void>;
   onReject: (inc: Incoming) => Promise<void>;
+  onBlock: (inc: Incoming) => void;
+  onUnblock: (token: string) => void;
   onFinish: (tableCode: string, unpaid: boolean) => void;
+  onToggleStrict: () => void;
+  onOpenTable: (code: string, open: boolean) => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date())) % 24;
@@ -148,11 +153,51 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onFinish 
             {api.pending.map(inc => (
               <IncomingCard key={inc.id} inc={inc} busy={busyId === inc.id}
                 onAccept={edits => wrap(inc.id, () => onAccept(inc, edits))()}
-                onReject={() => wrap(inc.id, () => onReject(inc))()} />
+                onReject={() => wrap(inc.id, () => onReject(inc))()}
+                onBlock={() => onBlock(inc)} />
             ))}
           </div>
         )}
       </section>
+
+      <section className="bg-white rounded-3xl border p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="font-black">Meja harus dibuka kasir: <span className={api.strict ? 'text-orange-600' : 'text-gray-500'}>{api.strict ? 'HIDUP' : 'MATI'}</span></p>
+            <p className="text-xs font-bold text-gray-400">{api.strict ? 'Pelanggan baru bisa memesan setelah kamu menekan Buka di meja itu.' : 'Normal: scan QR langsung bisa memesan. Nyalakan kalau ada pesanan iseng.'}</p>
+          </div>
+          <button onClick={onToggleStrict} className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.strict ? 'bg-gray-100 text-gray-700' : 'bg-orange-600 text-white'}`}>{api.strict ? 'Matikan' : 'Nyalakan'}</button>
+        </div>
+        {api.strict && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {TABLES.filter(t => t.code !== 'kasir').map(t => {
+              const used = byTable.has(t.label);
+              const isOpen = api.opened.includes(t.label);
+              return (
+                <div key={t.code} className="border rounded-2xl p-2.5 text-center">
+                  <p className="font-black text-sm">{t.label}</p>
+                  <p className={`text-[11px] font-black ${used ? 'text-red-500' : isOpen ? 'text-green-600' : 'text-gray-400'}`}>{used ? 'Dipakai' : isOpen ? 'Dibuka' : 'Tertutup'}</p>
+                  {!used && <button onClick={() => onOpenTable(t.label, !isOpen)} className={`mt-1.5 w-full text-xs font-black py-1.5 rounded-xl ${isOpen ? 'bg-gray-100 text-gray-600' : 'bg-green-600 text-white'}`}>{isOpen ? 'Tutup' : 'Buka'}</button>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {api.blocked.length > 0 && (
+        <details className="bg-white rounded-3xl border p-4 shadow-sm">
+          <summary className="font-black cursor-pointer">🚫 HP yang diblokir ({api.blocked.length})</summary>
+          <div className="mt-3 divide-y divide-gray-50">
+            {api.blocked.map(b => (
+              <div key={b.client_token} className="py-2 flex items-center justify-between gap-3">
+                <p className="text-xs font-bold text-gray-600 min-w-0 truncate">{b.note || 'HP tanpa catatan'}</p>
+                <button onClick={() => onUnblock(b.client_token)} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-3 py-1.5 rounded-xl">Buka blokir</button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       <section>
         <h2 className="font-black text-lg mb-3">🪑 Meja aktif</h2>

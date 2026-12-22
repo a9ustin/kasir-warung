@@ -25,7 +25,12 @@ export type Incoming = {
   status: IncomingStatus; order_id: string | null; add_to: string | null; client_token: string;
 };
 
-export type SoState = { open: boolean; manual_off: boolean; open_hour: number; close_hour: number };
+export type TableStateKind = 'free' | 'mine' | 'busy' | 'closed';
+export type SoState = {
+  open: boolean; manual_off: boolean; open_hour: number; close_hour: number;
+  /** free = boleh pesan, mine = HP ini yang sedang memesan, busy = dipakai HP lain, closed = menunggu dibuka kasir. */
+  table_state?: TableStateKind; blocked?: boolean; strict?: boolean;
+};
 export type Phase = 'pending' | 'queued' | 'cooking' | 'ready' | 'done' | 'rejected' | 'gone';
 export type SoStatus = {
   phase: Phase; source?: 'MEJA' | 'KASIR'; table?: string; service?: string; items?: SoItem[]; total?: number;
@@ -45,6 +50,13 @@ export function clientToken(): string {
 export async function fetchSoState(): Promise<SoState | null> {
   const { data, error } = await supabase.rpc('self_order_state');
   if (error || !data) return null;
+  return data as SoState;
+}
+
+/** Status buka/tutup + status meja untuk HP ini. Kalau SQL terbaru belum dijalankan, jatuh ke status buka/tutup biasa. */
+export async function fetchTableState(tableLabel: string): Promise<SoState | null> {
+  const { data, error } = await supabase.rpc('table_state', { p_table: tableLabel, p_token: clientToken() });
+  if (error || !data) return fetchSoState();
   return data as SoState;
 }
 
@@ -84,13 +96,13 @@ export const saveActive = (a: ActiveOrder | null) => {
   try { a ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(a)) : localStorage.removeItem(ACTIVE_KEY); } catch { /* abaikan */ }
 };
 
-/** Meja dari alamat (?meja=...), diingat 6 jam supaya tetap ada setelah muat ulang. */
+/** Meja dari alamat (?meja=...), diingat 2 jam supaya tetap ada setelah muat ulang. */
 export function detectTable(): TableDef | null {
   try {
     const fromUrl = tableByCode(new URLSearchParams(window.location.search).get('meja'));
     if (fromUrl) { localStorage.setItem('kbsTable', JSON.stringify({ code: fromUrl.code, at: Date.now() })); return fromUrl; }
     const saved = JSON.parse(localStorage.getItem('kbsTable') || 'null') as { code: string; at: number } | null;
-    if (saved && Date.now() - saved.at < 6 * 3600000) return tableByCode(saved.code);
+    if (saved && Date.now() - saved.at < 2 * 3600000) return tableByCode(saved.code);
   } catch { /* abaikan */ }
   return null;
 }
