@@ -28,6 +28,8 @@ export type Incoming = {
 export type TableStateKind = 'free' | 'mine' | 'busy' | 'closed';
 export type SoState = {
   open: boolean; manual_off: boolean; open_hour: number; close_hour: number;
+  /** Dalam jam buka (tidak peduli tombol OFF). open_time / close_time = 'HH:MM'. */
+  in_hours?: boolean; open_time?: string; close_time?: string;
   /** free = boleh pesan, mine = HP ini yang sedang memesan, busy = dipakai HP lain, closed = menunggu dibuka kasir. */
   table_state?: TableStateKind; blocked?: boolean; strict?: boolean;
 };
@@ -39,6 +41,9 @@ export type SoStatus = {
 };
 
 /** Kode unik HP ini (bukan data pribadi). Dipakai supaya hanya pemilik pesanan yang bisa melihat statusnya. */
+/** '19:00' → '19.00' */
+export const dotTime = (t: string) => t.replace(':', '.');
+
 export function clientToken(): string {
   try {
     let t = localStorage.getItem('kbsToken');

@@ -19,6 +19,7 @@ function chime(ctx: AudioContext) {
   });
 }
 
+export type Hours = { open: string; close: string; closeToday: string | null };
 export type BlockedClient = { client_token: string; blocked_at: string; note: string };
 export type AcceptResult = { ok: true; queueNo?: number | null } | { ok: false; msg: string };
 
@@ -31,6 +32,7 @@ export function useIncoming() {
   const [available, setAvailable] = useState(true);
   const [manualOff, setManualOffState] = useState(false);
   const [strict, setStrictState] = useState(false);
+  const [hours, setHours] = useState<Hours>({ open: '07:00', close: '19:00', closeToday: null });
   const [opened, setOpened] = useState<string[]>([]);
   const [blocked, setBlocked] = useState<BlockedClient[]>([]);
   const [soundReady, setSoundReady] = useState(false);
@@ -46,14 +48,18 @@ export function useIncoming() {
   }, []);
 
   const fetchSwitch = useCallback(async () => {
-    const { data } = await supabase.from('app_settings').select('key,value').in('key', ['self_order_off', 'tables_need_open']);
+    const { data } = await supabase.from('app_settings').select('key,value').in('key', ['self_order_off', 'tables_need_open', 'open_time', 'close_time', 'close_today']);
+    const val = (k: string) => data?.find(r => r.key === k)?.value || '';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const ov = val('close_today');
+    setHours({ open: val('open_time') || '07:00', close: val('close_time') || '19:00', closeToday: ov.startsWith(today) && ov.length >= 16 ? ov.slice(11, 16) : null });
     setManualOffState(!!data?.some(r => r.key === 'self_order_off' && r.value === '1'));
     setStrictState(!!data?.some(r => r.key === 'tables_need_open' && r.value === '1'));
   }, []);
 
   /** Meja yang sedang dibuka kasir + HP yang diblokir. */
   const fetchExtra = useCallback(async () => {
-    const since = new Date(Date.now() - 4 * 3600000).toISOString();
+    const since = new Date(Date.now() - 6 * 3600000).toISOString();
     const [o, b] = await Promise.all([
       supabase.from('opened_tables').select('table_code').gte('opened_at', since),
       supabase.from('blocked_clients').select('*').order('blocked_at', { ascending: false }),
@@ -199,6 +205,21 @@ export function useIncoming() {
     return !error;
   };
 
+  // ── jam buka pesan dari HP ──
+  const saveSetting = async (key: string, value: string) =>
+    !(await supabase.from('app_settings').upsert({ key, value, updated_at: new Date().toISOString() })).error;
+  /** Jam buka & tutup tetap (HH:MM). */
+  const saveHours = async (open: string, close: string): Promise<boolean> => {
+    const ok = (await saveSetting('open_time', open)) && (await saveSetting('close_time', close));
+    fetchSwitch(); return ok;
+  };
+  /** Tutup lebih lambat khusus hari ini (HH:MM), atau null untuk membatalkan. */
+  const saveCloseToday = async (time: string | null): Promise<boolean> => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const ok = await saveSetting('close_today', time ? `${today} ${time}` : '');
+    fetchSwitch(); return ok;
+  };
+
   // ── mode ketat: meja harus dibuka kasir ──
   const setStrict = async (on: boolean): Promise<boolean> => {
     const prev = strict; setStrictState(on);
@@ -229,6 +250,6 @@ export function useIncoming() {
     fetchExtra(); return !error;
   };
 
-  return { rows, pending, available, manualOff, setManualOff, strict, setStrict, opened, openTable, closeTable, blocked, blockClient, unblockClient, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
+  return { rows, pending, available, manualOff, setManualOff, hours, saveHours, saveCloseToday, strict, setStrict, opened, openTable, closeTable, blocked, blockClient, unblockClient, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
 }
 export type IncomingApi = ReturnType<typeof useIncoming>;

@@ -226,7 +226,7 @@ export default function KasirApp() {
 
           {activeTab === 'MASUK' && (
             <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onBlock={blockIncoming} onUnblock={unblockClient}
-              onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} />
+              onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} onNotify={toast.show} />
           )}
 
           {activeTab === 'TRACKER' && (

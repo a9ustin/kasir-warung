@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { rp } from '../../lib/format';
-import { HOURS } from '../../lib/shop';
 import { initEdits, sumItems, unpricedCustom, applyEdits, type ItemEdit } from '../../lib/incoming';
 import { TABLES, type Incoming } from '../../lib/self-order';
 import type { IncomingApi } from '../../hooks/useIncoming';
@@ -91,7 +90,7 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
   );
 }
 
-export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable }: {
+export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable, onNotify }: {
   api: IncomingApi; orders: Order[];
   onAccept: (inc: Incoming, edits: ItemEdit[]) => Promise<void>;
   onReject: (inc: Incoming) => Promise<void>;
@@ -100,11 +99,28 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
   onFinish: (tableCode: string, unpaid: boolean) => void;
   onToggleStrict: () => void;
   onOpenTable: (code: string, open: boolean) => void;
+  onNotify: (msg: string) => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date())) % 24;
-  const inHours = hour >= HOURS.open && hour < HOURS.close;
+  const nowHM = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date()).replace(/^24/, '00');
+  const closeAt = api.hours.closeToday ?? api.hours.close;
+  const inHours = nowHM >= api.hours.open && nowHM < closeAt;
   const on = !api.manualOff && inHours;
+  const [hOpen, setHOpen] = useState('');
+  const [hClose, setHClose] = useState('');
+  const [hToday, setHToday] = useState('');
+  const dot = (t: string) => t.replace(':', '.');
+  const saveHours = async () => {
+    const o = hOpen || api.hours.open, c = hClose || api.hours.close;
+    if (c <= o) return onNotify('Jam tutup harus setelah jam buka (maksimal 23.59).');
+    onNotify((await api.saveHours(o, c)) ? 'Jam buka disimpan ✅' : 'Gagal menyimpan. Sudah jalankan SQL terbaru?');
+    setHOpen(''); setHClose('');
+  };
+  const saveToday = async (reset: boolean) => {
+    if (!reset && (!hToday || hToday <= api.hours.open)) return onNotify('Isi jam tutup hari ini dulu.');
+    onNotify((await api.saveCloseToday(reset ? null : hToday)) ? (reset ? 'Kembali ke jam biasa' : 'Hari ini tutup lebih lambat ✅') : 'Gagal menyimpan.');
+    setHToday('');
+  };
 
   const mains = api.rows.filter(r => r.status === 'accepted' && !r.add_to && r.source === 'MEJA');
   const byTable = new Map<string, Incoming>();
@@ -126,7 +142,7 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
           <div>
             <p className="font-black">Pesan dari HP pelanggan: <span className={on ? 'text-green-600' : 'text-gray-500'}>{on ? 'AKTIF' : 'MATI'}</span></p>
             <p className="text-xs font-bold text-gray-400">
-              {api.manualOff ? 'Dimatikan manual.' : inHours ? `Otomatis aktif ${String(HOURS.open).padStart(2, '0')}.00–${String(HOURS.close).padStart(2, '0')}.00.` : 'Di luar jam buka, otomatis mati.'}
+              {api.manualOff ? 'Dimatikan manual.' : inHours ? `Otomatis aktif ${dot(api.hours.open)}–${dot(closeAt)}${api.hours.closeToday ? ' (hari ini)' : ''}.` : `Di luar jam buka (${dot(api.hours.open)}–${dot(closeAt)}), otomatis mati.`}
             </p>
           </div>
           <button onClick={() => api.setManualOff(!api.manualOff)}
@@ -141,6 +157,29 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
           </button>
           <a href="/cetak-qr" target="_blank" rel="noreferrer" className="text-xs font-black px-3 py-2 rounded-xl bg-gray-100 text-gray-600">🖨️ Cetak QR meja</a>
         </div>
+        <details className="rounded-2xl bg-gray-50 border border-gray-100 p-3">
+          <summary className="text-xs font-black text-gray-600 cursor-pointer">⏰ Atur jam · sekarang {dot(api.hours.open)}–{dot(closeAt)}{api.hours.closeToday ? ' (hari ini)' : ''}</summary>
+          <div className="mt-3 space-y-3">
+            <div>
+              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Jam buka tetap</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <input type="time" value={hOpen || api.hours.open} onChange={e => setHOpen(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
+                <span className="text-xs font-bold text-gray-400">sampai</span>
+                <input type="time" value={hClose || api.hours.close} onChange={e => setHClose(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
+                <button onClick={saveHours} className="bg-gray-900 text-white text-xs font-black px-3.5 py-2 rounded-xl active:scale-95">Simpan</button>
+              </div>
+            </div>
+            <div>
+              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Hari ini tutup lebih lambat</p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <input type="time" value={hToday || api.hours.closeToday || ''} onChange={e => setHToday(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
+                <button onClick={() => saveToday(false)} className="bg-orange-600 text-white text-xs font-black px-3.5 py-2 rounded-xl active:scale-95">Terapkan hari ini</button>
+                {api.hours.closeToday && <button onClick={() => saveToday(true)} className="bg-gray-100 text-gray-600 text-xs font-black px-3.5 py-2 rounded-xl">Batalkan</button>}
+              </div>
+              <p className="text-[11px] text-gray-400 font-medium mt-1">Besok otomatis kembali ke jam tetap.</p>
+            </div>
+          </div>
+        </details>
         <p className="text-[11px] text-gray-400 font-medium">Biarkan web kasir tetap terbuka di HP/laptop supaya bunyi pesanan masuk terdengar. Layar dijaga tetap menyala.</p>
       </div>
 

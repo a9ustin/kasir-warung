@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
 import { HOURS, SHOP } from '../lib/shop';
 import {
-  detectTable, fetchTableState, loadActive, placeOrder, saveActive,
+  detectTable, dotTime, fetchSoState, fetchTableState, loadActive, tableByLabel, placeOrder, saveActive,
   type ActiveOrder, type CartPayloadItem, type SoState, type TableDef,
 } from '../lib/self-order';
 import type { MenuItem, MenuVariantGroup, VariantGroup, VariantOption } from '../types';
@@ -21,7 +21,6 @@ function jakartaMinutes() {
   const get = (t: string) => Number(parts.find(p => p.type === t)?.value ?? 0) % 24;
   return get('hour') * 60 + get('minute');
 }
-const jam = (h: number) => `${String(h).padStart(2, '0')}.00`;
 const slug = (s: string) => 'cat-' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 function Thumb({ item, size }: { item: MenuItem; size: number }) {
@@ -62,15 +61,16 @@ export default function PublicMenu() {
   const setLines = (fn: (p: CartLine[]) => CartLine[]) => setLinesState(p => { const n = fn(p); saveCart(n); return n; });
 
   useEffect(() => {
-    setTable(detectTable()); setLinesState(loadCart()); setActive(loadActive());
+    // meja dari alamat; kalau tidak ada, pakai meja dari pesanan yang masih berjalan (pelanggan duduk lama)
+    const act = loadActive();
+    setTable(detectTable() ?? tableByLabel(act?.table)); setLinesState(loadCart()); setActive(act);
     try { setName(localStorage.getItem('kbsName') || ''); } catch { /* abaikan */ }
   }, []);
 
   // status buka/tutup dari server (jam otomatis + tombol OFF kasir)
   useEffect(() => {
-    if (!table) return;
     let alive = true;
-    const load = () => fetchTableState(table.label).then(r => { if (alive) setSo(r); });
+    const load = () => (table ? fetchTableState(table.label) : fetchSoState()).then(r => { if (alive) setSo(r); });
     reloadSo.current = load;
     load();
     const t = setInterval(load, 30000);
@@ -114,13 +114,16 @@ export default function PublicMenu() {
       }));
   }, [menus, query]);
 
-  const open = minutes !== null && minutes >= HOURS.open * 60 && minutes < HOURS.close * 60;
+  const openFromClock = minutes !== null && minutes >= HOURS.open * 60 && minutes < HOURS.close * 60;
+  const open = so?.in_hours ?? openFromClock;
+  const openT = dotTime(so?.open_time ?? `${String(HOURS.open).padStart(2, '0')}:00`);
+  const closeT = dotTime(so?.close_time ?? `${String(HOURS.close).padStart(2, '0')}:00`);
   const tState = so?.table_state ?? 'free';
   const canOrder = !!table && so?.open === true && !so?.blocked && (tState === 'free' || tState === 'mine');
   /** Alasan tidak bisa memesan (null = bisa, atau belum tahu). */
   const blockMsg = !table || !so ? null
     : so.blocked ? 'HP ini tidak bisa memesan lewat web. Silakan pesan langsung ke kasir 🙏'
-    : !so.open ? (so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏' : `Pesan dari HP dibuka ${jam(so.open_hour)}–${jam(so.close_hour)}. Silakan pesan ke kasir 🙏`)
+    : !so.open ? (so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏' : `Pesan dari HP dibuka ${dotTime(so.open_time ?? '07:00')}–${dotTime(so.close_time ?? '19:00')}. Silakan pesan ke kasir 🙏`)
     : tState === 'busy' ? 'Meja ini sedang dipakai pemesan lain. Kamu tetap bisa melihat menu 🙂'
     : tState === 'closed' ? 'Meja ini belum dibuka. Panggil kasir untuk membuka meja ya 🙏'
     : null;
@@ -172,9 +175,9 @@ export default function PublicMenu() {
           <div className="min-w-0">
             <h1 className="font-black text-xl tracking-tight">{SHOP.name}</h1>
             <p className="text-xs text-gray-500 font-medium">{SHOP.addressLines.join(', ')}</p>
-            {minutes !== null && (
+            {(minutes !== null || so) && (
               <p className={`inline-block mt-1.5 text-[11px] font-black px-2.5 py-0.5 rounded-full ${open ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                {open ? `Buka · sampai ${jam(HOURS.close)}` : `Tutup · buka ${jam(HOURS.open)}–${jam(HOURS.close)}`}
+                {open ? `Buka · sampai ${closeT}` : `Tutup · buka ${openT}–${closeT}`}
               </p>
             )}
           </div>
