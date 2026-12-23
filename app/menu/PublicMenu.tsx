@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
 import { HOURS, SHOP } from '../lib/shop';
 import {
-  detectTable, dotTime, fetchSoState, fetchStatus, fetchTableState, loadActive, tableByLabel, placeOrder, saveActive,
+  detectTableCode, dotTime, fetchSoState, fetchStatus, fetchTableByCode, fetchTableState, forgetTableCode, loadActive, tableFromLabel, placeOrder, saveActive,
   type ActiveOrder, type CartPayloadItem, type SoState, type TableDef,
 } from '../lib/self-order';
 import type { MenuItem, MenuVariantGroup, VariantGroup, VariantOption } from '../types';
@@ -44,6 +44,7 @@ export default function PublicMenu() {
 
   // ── pesan sendiri ──
   const [table, setTable] = useState<TableDef | null>(null);
+  const [badTable, setBadTable] = useState(false);
   const [so, setSo] = useState<SoState | null>(null);
   const [lines, setLinesState] = useState<CartLine[]>([]);
   const [active, setActive] = useState<ActiveOrder | null>(null);
@@ -63,7 +64,16 @@ export default function PublicMenu() {
   useEffect(() => {
     // meja dari alamat; kalau tidak ada, pakai meja dari pesanan yang masih berjalan (pelanggan duduk lama)
     const act = loadActive();
-    setTable(detectTable() ?? tableByLabel(act?.table)); setLinesState(loadCart()); setActive(act);
+    setLinesState(loadCart()); setActive(act);
+    const code = detectTableCode();
+    if (!code) { setTable(tableFromLabel(act?.table)); return; }
+    let alive = true;
+    fetchTableByCode(code).then(t => {
+      if (!alive) return;
+      if (t) setTable(t);
+      else { forgetTableCode(); setBadTable(true); setTable(tableFromLabel(act?.table)); } // meja dihapus/disembunyikan
+    });
+    return () => { alive = false; };
   }, []);
 
   // pesanan lama yang sudah Selesai di kasir (atau sudah tidak ada) dilepas otomatis, supaya scan berikutnya mulai dari awal
@@ -204,7 +214,9 @@ export default function PublicMenu() {
             : blockMsg}
         </div>
       ) : (
-        <p className="px-4 py-2 text-center text-[11px] font-bold text-gray-500 bg-gray-100">Mau pesan lewat HP? Scan QR yang ada di meja atau di kasir ya.</p>
+        <p className="px-4 py-2 text-center text-[11px] font-bold text-gray-500 bg-gray-100">
+          {badTable ? 'Meja ini tidak dikenal atau sedang tidak dipakai. Kamu tetap bisa melihat menu. Untuk memesan, scan QR di meja lain atau tanya kasir ya 🙏' : 'Mau pesan lewat HP? Scan QR yang ada di meja atau di kasir ya.'}
+        </p>
       )}
       {active && !statusOpen && (
         <button onClick={() => setStatusOpen(true)} className="w-full px-4 py-2.5 text-center text-xs font-black bg-green-600 text-white">

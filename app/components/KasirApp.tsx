@@ -13,7 +13,8 @@ import { rememberAddress } from '../lib/delivery';
 import { isNetworkError, saveOrder } from '../lib/orders-api';
 import { nextQueueNo } from '../lib/queue';
 import type { ItemEdit } from '../lib/incoming';
-import { TABLES, type Incoming } from '../lib/self-order';
+import type { Incoming } from '../lib/self-order';
+import { useTables } from '../hooks/useTables';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
@@ -47,6 +48,7 @@ export default function KasirApp() {
   const orders = useOrders();
   const outbox = useOutbox(() => orders.fetchOrders());
   const incoming = useIncoming();
+  const tables = useTables();
 
   // Pesanan dibatalkan tidak ikut dihitung; ditampilkan terpisah di tab Dapur
   const live = orders.orders.filter(o => !o.cancelled_at);
@@ -88,7 +90,7 @@ export default function KasirApp() {
     if (await incoming.setStrict(on)) toast.show(on ? 'Meja harus dibuka kasir: HIDUP' : 'Meja harus dibuka kasir: MATI'); else failMsg();
   };
   const openAllTables = async (open: boolean) => {
-    const codes = TABLES.filter(t => t.code !== 'kasir').map(t => t.label);
+    const codes = tables.active.map(t => t.label);
     if (await incoming.openAll(codes, open)) toast.show(open ? 'Semua meja dibuka ✅' : 'Semua meja ditutup'); else failMsg();
   };
   const toggleKasirQr = async () => {
@@ -233,7 +235,7 @@ export default function KasirApp() {
           )}
 
           {activeTab === 'MASUK' && (
-            <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onBlock={blockIncoming} onUnblock={unblockClient}
+            <IncomingTab api={incoming} tables={tables} onConfirm={confirm} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onBlock={blockIncoming} onUnblock={unblockClient}
               onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} onOpenAll={openAllTables} onToggleKasir={toggleKasirQr} onNotify={toast.show} />
           )}
 

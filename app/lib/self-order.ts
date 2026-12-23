@@ -1,15 +1,27 @@
 import { supabase } from '../supabase';
 
-/** Meja yang punya QR. `code` dipakai di alamat (?meja=kursi-1), `label` dikirim ke server. */
-export const TABLES = [
-  { code: 'kursi-1', label: 'Kursi 1' }, { code: 'kursi-2', label: 'Kursi 2' }, { code: 'kursi-3', label: 'Kursi 3' },
-  { code: 'lesehan-1', label: 'Lesehan 1' }, { code: 'lesehan-2', label: 'Lesehan 2' }, { code: 'lesehan-3', label: 'Lesehan 3' },
-  { code: 'lesehan-4', label: 'Lesehan 4' }, { code: 'lesehan-5', label: 'Lesehan 5' },
-  { code: 'kasir', label: 'Kasir' },
-] as const;
-export type TableDef = (typeof TABLES)[number];
-export const tableByCode = (code: string | null | undefined) => TABLES.find(t => t.code === (code ?? '').toLowerCase()) ?? null;
-export const tableByLabel = (label: string | null | undefined) => TABLES.find(t => t.label === label) ?? null;
+/** Meja yang punya QR. `code` dipakai di alamat (?meja=kursi-1), `label` dikirim ke server. Daftar meja ada di tabel dining_tables. */
+export type TableDef = { code: string; label: string };
+export const KASIR_TABLE: TableDef = { code: 'kasir', label: 'Kasir' };
+/** Cadangan kalau SQL daftar meja belum dijalankan. */
+const FALLBACK_TABLES: TableDef[] = [
+  ...[1, 2, 3].map(n => ({ code: `kursi-${n}`, label: `Kursi ${n}` })),
+  ...[1, 2, 3, 4, 5].map(n => ({ code: `lesehan-${n}`, label: `Lesehan ${n}` })),
+];
+/** Kode di alamat QR dari nama meja: "Teras 1" → "teras-1". */
+export const slugify = (label: string) => label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+
+/** Ubah kode di alamat jadi meja. null = tidak dikenal / disembunyikan. */
+export async function fetchTableByCode(code: string): Promise<TableDef | null> {
+  const c = code.trim().toLowerCase();
+  if (c === 'kasir') return KASIR_TABLE;
+  const { data, error } = await supabase.rpc('table_by_code', { p_code: c });
+  if (error) return FALLBACK_TABLES.find(t => t.code === c) ?? null; // SQL belum dijalankan / offline
+  return (data as TableDef | null) ?? null;
+}
+/** Meja dari nama (dipakai untuk pesanan yang sedang berjalan). */
+export const tableFromLabel = (label: string | null | undefined): TableDef | null =>
+  label ? (label === 'Kasir' ? KASIR_TABLE : { code: '', label }) : null;
 
 export type SoVariant = { group_id: string; group_name?: string; option_name: string; price_add?: number };
 /** Satu baris pesanan masuk (disimpan di incoming_orders.items). */
@@ -101,13 +113,15 @@ export const saveActive = (a: ActiveOrder | null) => {
   try { a ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(a)) : localStorage.removeItem(ACTIVE_KEY); } catch { /* abaikan */ }
 };
 
-/** Meja dari alamat (?meja=...), diingat 2 jam supaya tetap ada setelah muat ulang. */
-export function detectTable(): TableDef | null {
+/** Kode meja dari alamat (?meja=...), diingat 2 jam supaya tetap ada setelah muat ulang. */
+export function detectTableCode(): string | null {
   try {
-    const fromUrl = tableByCode(new URLSearchParams(window.location.search).get('meja'));
-    if (fromUrl) { localStorage.setItem('kbsTable', JSON.stringify({ code: fromUrl.code, at: Date.now() })); return fromUrl; }
+    const fromUrl = (new URLSearchParams(window.location.search).get('meja') || '').trim().toLowerCase();
+    if (fromUrl) { localStorage.setItem('kbsTable', JSON.stringify({ code: fromUrl, at: Date.now() })); return fromUrl; }
     const saved = JSON.parse(localStorage.getItem('kbsTable') || 'null') as { code: string; at: number } | null;
-    if (saved && Date.now() - saved.at < 2 * 3600000) return tableByCode(saved.code);
+    if (saved && Date.now() - saved.at < 2 * 3600000) return saved.code;
   } catch { /* abaikan */ }
   return null;
 }
+/** Kode meja tidak dikenal → lupakan, supaya tidak terbawa terus. */
+export const forgetTableCode = () => { try { localStorage.removeItem('kbsTable'); } catch { /* abaikan */ } };

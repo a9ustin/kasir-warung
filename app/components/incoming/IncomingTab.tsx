@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { rp } from '../../lib/format';
 import { initEdits, sumItems, unpricedCustom, applyEdits, type ItemEdit } from '../../lib/incoming';
-import { TABLES, type Incoming } from '../../lib/self-order';
+import type { Incoming } from '../../lib/self-order';
+import type { TablesApi } from '../../hooks/useTables';
 import type { IncomingApi } from '../../hooks/useIncoming';
 import type { Order } from '../../types';
 
@@ -90,8 +91,68 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
   );
 }
 
-export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable, onOpenAll, onToggleKasir, onNotify }: {
-  api: IncomingApi; orders: Order[];
+/** Atur meja: tambah, ganti nama, sembunyikan, hapus. QR meja baru bisa dicetak di halaman Cetak QR. */
+function TableManager({ tables, busyLabels, onNotify, onConfirm }: {
+  tables: TablesApi; busyLabels: Set<string>; onNotify: (m: string) => void; onConfirm: (msg: string, fn: () => void) => void;
+}) {
+  const [newName, setNewName] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const fail = () => onNotify('Gagal. Cek koneksi internet.');
+  const add = async () => {
+    const err = await tables.add(newName);
+    if (err) return onNotify(err);
+    onNotify(`Meja "${newName.trim()}" ditambahkan ✅ Cetak QR-nya di halaman Cetak QR`); setNewName('');
+  };
+  const saveRename = async (code: string) => {
+    const err = await tables.rename(code, draft);
+    if (err) return onNotify(err);
+    onNotify('Nama meja diganti ✅'); setEditing(null);
+  };
+  return (
+    <details className="bg-white rounded-3xl border p-4 shadow-sm">
+      <summary className="font-black cursor-pointer">🪑 Atur meja ({tables.active.length} aktif)</summary>
+      <div className="mt-3 space-y-3">
+        {tables.missing && <p className="text-xs font-bold text-red-600 bg-red-50 rounded-xl px-3 py-2">Daftar meja belum aktif. Jalankan SQL &quot;pesan sendiri&quot; terbaru di Supabase dulu.</p>}
+        <p className="text-xs font-bold text-gray-400">Meja yang disembunyikan atau dihapus tidak bisa dipakai memesan (QR-nya jadi &quot;meja tidak dikenal&quot;). QR lama tetap berlaku walau nama meja diganti.</p>
+        <div className="divide-y divide-gray-50">
+          {tables.all.map(t => {
+            const used = busyLabels.has(t.label);
+            return (
+              <div key={t.code} className={`py-2 flex items-center gap-2 ${t.active ? '' : 'opacity-50'}`}>
+                {editing === t.code ? (
+                  <>
+                    <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={24} autoFocus className="flex-1 min-w-0 border rounded-xl px-3 py-1.5 text-sm font-bold" />
+                    <button onClick={() => saveRename(t.code)} className="shrink-0 text-xs font-black bg-green-600 text-white px-3 py-2 rounded-xl">Simpan</button>
+                    <button onClick={() => setEditing(null)} className="shrink-0 text-xs font-black bg-gray-100 text-gray-600 px-3 py-2 rounded-xl">Batal</button>
+                  </>
+                ) : (
+                  <>
+                    <p className="flex-1 min-w-0 truncate font-black text-sm">{t.label}{!t.active && <span className="ml-1.5 text-[10px] font-black text-gray-400">DISEMBUNYIKAN</span>}{used && <span className="ml-1.5 text-[10px] font-black text-red-500">DIPAKAI</span>}</p>
+                    <button onClick={() => { setEditing(t.code); setDraft(t.label); }} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-2.5 py-1.5 rounded-lg">Ganti nama</button>
+                    <button onClick={async () => { if (!(await tables.setActive(t.code, !t.active))) fail(); }} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-2.5 py-1.5 rounded-lg">{t.active ? 'Sembunyikan' : 'Tampilkan'}</button>
+                    <button disabled={used} onClick={() => onConfirm(`Hapus meja "${t.label}"? QR-nya tidak akan berfungsi lagi.`, async () => { if (!(await tables.remove(t.code))) fail(); else onNotify('Meja dihapus'); })}
+                      className="shrink-0 text-xs font-black bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg disabled:opacity-40">Hapus</button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+          {tables.ready && tables.all.length === 0 && !tables.missing && <p className="py-3 text-xs font-bold text-gray-400">Belum ada meja. Tambahkan di bawah.</p>}
+        </div>
+        <div className="flex gap-2">
+          <input value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} maxLength={24} placeholder="Nama meja baru, mis. Teras 1"
+            className="flex-1 min-w-0 border rounded-xl px-3 py-2.5 text-sm font-bold" />
+          <button onClick={add} disabled={!newName.trim()} className="shrink-0 bg-orange-600 text-white font-black text-sm px-4 rounded-xl disabled:opacity-40 active:scale-95">+ Tambah</button>
+        </div>
+        <a href="/cetak-qr" className="inline-block text-xs font-black text-orange-600 underline">🖨️ Buka halaman Cetak QR</a>
+      </div>
+    </details>
+  );
+}
+
+export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable, onOpenAll, onToggleKasir, onNotify }: {
+  api: IncomingApi; tables: TablesApi; onConfirm: (msg: string, fn: () => void) => void; orders: Order[];
   onAccept: (inc: Incoming, edits: ItemEdit[]) => Promise<void>;
   onReject: (inc: Incoming) => Promise<void>;
   onBlock: (inc: Incoming) => void;
@@ -224,7 +285,7 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
         )}
         {api.strict && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {TABLES.filter(t => t.code !== 'kasir').map(t => {
+            {tables.active.map(t => {
               const used = byTable.has(t.label);
               const isOpen = api.opened.includes(t.label);
               return (
@@ -252,6 +313,8 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
           </div>
         </details>
       )}
+
+      <TableManager tables={tables} busyLabels={new Set(byTable.keys())} onNotify={onNotify} onConfirm={onConfirm} />
 
       <section>
         <h2 className="font-black text-lg mb-3">🪑 Meja aktif</h2>
