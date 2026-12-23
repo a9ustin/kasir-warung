@@ -61,7 +61,7 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
               {options.filter(o => o.group_id === group.id).map(opt => {
                 const isSelected = selected.some(s => s.group_id === group.id && s.option_name === opt.option_name);
                 return (
-                  <button key={opt.id} onClick={() => toggle(group, opt)} className={`flex justify-between items-center p-3.5 rounded-2xl border-2 transition-all text-left ${isSelected ? 'border-orange-600 bg-orange-50' : 'border-gray-100 bg-gray-50'}`}>
+                  <button key={opt.id} disabled={!!opt.is_sold_out} onClick={() => toggle(group, opt)} className={`flex justify-between items-center p-3.5 rounded-2xl border-2 transition-all text-left ${opt.is_sold_out ? 'opacity-50 cursor-not-allowed border-gray-100 bg-gray-50' : ''} ${isSelected ? 'border-orange-600 bg-orange-50' : 'border-gray-100 bg-gray-50'}`}>
                     <div className="flex items-center gap-3">
                       {group.is_multi ? (
                         <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isSelected ? 'bg-orange-600 border-orange-600' : 'border-gray-300 bg-white'}`}>
@@ -74,9 +74,9 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
                       )}
                       <span className={`font-semibold text-sm ${isSelected ? 'text-orange-700' : 'text-gray-700'}`}>{opt.option_name}</span>
                     </div>
-                    <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                    {opt.is_sold_out ? <span className="text-[10px] font-black bg-red-500 text-white px-2 py-0.5 rounded-full">HABIS</span> : <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>
                       {priceDelta(opt.price_add)}
-                    </span>
+                    </span>}
                   </button>
                 );
               })}

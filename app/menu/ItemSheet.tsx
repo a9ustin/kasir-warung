@@ -22,7 +22,7 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
   const missing = variants.filter(v => v.group.is_required && !picks[v.group.id]?.length).map(v => v.group.name);
 
   const toggle = (g: VariantGroup, o: VariantOption) => {
-    if (!canOrder || sold) return;
+    if (!canOrder || sold || o.is_sold_out) return;
     setPicks(p => {
       const cur = p[g.id] ?? [];
       const has = cur.some(x => x.id === o.id);
@@ -70,10 +70,10 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
                 {opts.map(o => {
                   const on = !!picks[group.id]?.some(x => x.id === o.id);
                   return (
-                    <button key={o.id} type="button" disabled={!canOrder || sold} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
-                      className={`text-xs font-bold border-2 rounded-xl px-3 py-2 transition ${on ? 'bg-orange-600 border-orange-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-800'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
+                    <button key={o.id} type="button" disabled={!canOrder || sold || !!o.is_sold_out} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
+                      className={`text-xs font-bold border-2 rounded-xl px-3 py-2 transition ${o.is_sold_out ? 'bg-gray-100 border-gray-100 text-gray-400 line-through' : on ? 'bg-orange-600 border-orange-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-800'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
                       {o.option_name}{' '}
-                      {o.price_add !== 0 && <span className={on ? 'text-orange-100' : o.price_add > 0 ? 'text-orange-600' : 'text-green-600'}>{priceDelta(o.price_add)}</span>}
+                      {o.is_sold_out ? <span className="no-underline text-[10px] font-black text-red-500 inline-block" style={{ textDecoration: 'none' }}>habis</span> : o.price_add !== 0 && <span className={on ? 'text-orange-100' : o.price_add > 0 ? 'text-orange-600' : 'text-green-600'}>{priceDelta(o.price_add)}</span>}
                     </button>
                   );
                 })}

@@ -4,7 +4,7 @@ import { supabase } from '../../supabase';
 import type { MenuData } from '../../hooks/useMenuData';
 import type { ConfirmFn } from '../../hooks/useConfirm';
 import type { ToastFn } from '../../hooks/useToast';
-import type { VariantGroup } from '../../types';
+import type { VariantGroup, VariantOption } from '../../types';
 import ModernInput from '../ModernInput';
 import { priceDelta } from '../../lib/format';
 
@@ -46,6 +46,15 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
     setMenuVariantGroups(menuVariantGroups.filter(mvg => mvg.group_id !== id));
     toast('Dihapus! 🗑️');
   });
+
+  /** Tandai satu opsi (misal topping) habis / ada lagi. */
+  const toggleOptionStock = async (opt: VariantOption) => {
+    const sold = !opt.is_sold_out;
+    const { error } = await supabase.from('variant_options').update({ is_sold_out: sold }).eq('id', opt.id);
+    if (error) return toast('Gagal. Sudah jalankan SQL pesan sendiri terbaru?');
+    setVariantOptions(prev => prev.map(o => o.id === opt.id ? { ...o, is_sold_out: sold } : o));
+    toast(sold ? `${opt.option_name} ditandai HABIS` : `${opt.option_name} ada lagi ✅`);
+  };
 
   const addOption = async (groupId: string) => {
     if (!newOptName) return toast('Isi nama opsi!');
@@ -115,9 +124,10 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
               <div className="border-t border-gray-100 p-5">
                 <div className="flex flex-wrap gap-2 mb-4">
                   {opts.map(opt => (
-                    <div key={opt.id} className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                      <span className="font-semibold text-sm text-gray-800">{opt.option_name}</span>
+                    <div key={opt.id} className={`flex items-center gap-2 border rounded-xl px-3 py-2 ${opt.is_sold_out ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'}`}>
+                      <span className={`font-semibold text-sm ${opt.is_sold_out ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{opt.option_name}</span>
                       <span className={`font-bold text-xs ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>{priceDelta(opt.price_add)}</span>
+                      <button onClick={() => toggleOptionStock(opt)} className={`text-[10px] font-black px-2 py-1 rounded-full ${opt.is_sold_out ? 'bg-red-500 text-white' : 'bg-green-100 text-green-700'}`}>{opt.is_sold_out ? 'HABIS' : 'Ada'}</button>
                       <button onClick={() => deleteOption(opt.id)} className="text-red-400 hover:text-red-600 font-black ml-1">×</button>
                     </div>
                   ))}
