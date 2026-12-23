@@ -14,8 +14,10 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
   const activeGroups = groups.filter(g => menuGroupIds.includes(g.id));
   const toggle = (group: VariantGroup, opt: VariantOption) => {
     const exists = selected.find(s => s.group_id === group.id && s.option_name === opt.option_name);
+    const mine = { group_id: group.id, group_name: group.name, option_name: opt.option_name, price_add: opt.price_add };
     if (exists) setSelected(selected.filter(s => !(s.group_id === group.id && s.option_name === opt.option_name)));
-    else setSelected([...selected, { group_id: group.id, group_name: group.name, option_name: opt.option_name, price_add: opt.price_add }]);
+    else if (group.is_multi) setSelected([...selected, mine]);
+    else setSelected([...selected.filter(s => s.group_id !== group.id), mine]); // pilih 1: ganti pilihan lama
   };
   const extraTotal = selected.reduce((s, v) => s + v.price_add, 0);
   const finalPrice = menu.price + extraTotal;
@@ -53,6 +55,7 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
             <div className="flex items-center gap-2 mb-3">
               <p className="text-xs font-black text-gray-700 uppercase tracking-wider">{group.name}</p>
               {group.is_required && <span className="text-[10px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">Wajib</span>}
+              <span className="text-[10px] font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{group.is_multi ? 'Boleh pilih lebih dari 1' : 'Pilih 1'}</span>
             </div>
             <div className="flex flex-col gap-2">
               {options.filter(o => o.group_id === group.id).map(opt => {
@@ -60,9 +63,15 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
                 return (
                   <button key={opt.id} onClick={() => toggle(group, opt)} className={`flex justify-between items-center p-3.5 rounded-2xl border-2 transition-all text-left ${isSelected ? 'border-orange-600 bg-orange-50' : 'border-gray-100 bg-gray-50'}`}>
                     <div className="flex items-center gap-3">
-                      <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isSelected ? 'bg-orange-600 border-orange-600' : 'border-gray-300 bg-white'}`}>
-                        {isSelected && <span className="text-white text-xs font-black">✓</span>}
-                      </div>
+                      {group.is_multi ? (
+                        <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isSelected ? 'bg-orange-600 border-orange-600' : 'border-gray-300 bg-white'}`}>
+                          {isSelected && <span className="text-white text-xs font-black">✓</span>}
+                        </div>
+                      ) : (
+                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-orange-600 bg-white' : 'border-gray-300 bg-white'}`}>
+                          {isSelected && <span className="w-2.5 h-2.5 rounded-full bg-orange-600" />}
+                        </div>
+                      )}
                       <span className={`font-semibold text-sm ${isSelected ? 'text-orange-700' : 'text-gray-700'}`}>{opt.option_name}</span>
                     </div>
                     <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>

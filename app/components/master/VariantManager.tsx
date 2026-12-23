@@ -12,14 +12,16 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
   const { menuList, variantGroups, setVariantGroups, variantOptions, setVariantOptions, menuVariantGroups, setMenuVariantGroups } = data;
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupRequired, setNewGroupRequired] = useState(false);
+  const [newGroupMulti, setNewGroupMulti] = useState(false);
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
   const [newOptName, setNewOptName] = useState('');
   const [newOptPrice, setNewOptPrice] = useState('');
 
   const addGroup = async () => {
     if (!newGroupName) return toast('Isi nama grup!');
-    const { data: rows, error } = await supabase.from('variant_groups').insert([{ name: newGroupName, is_required: newGroupRequired }]).select();
-    if (!error && rows) { setVariantGroups([...variantGroups, rows[0]]); setNewGroupName(''); setNewGroupRequired(false); toast('Grup ditambah! ✅'); }
+    const { data: rows, error } = await supabase.from('variant_groups').insert([{ name: newGroupName, is_required: newGroupRequired, ...(newGroupMulti ? { is_multi: true } : {}) }]).select();
+    if (!error && rows) { setVariantGroups([...variantGroups, rows[0]]); setNewGroupName(''); setNewGroupRequired(false); setNewGroupMulti(false); toast('Grup ditambah! ✅'); }
+    else if (error) toast(newGroupMulti ? 'Gagal. Sudah jalankan SQL pesan sendiri terbaru?' : 'Gagal menambah grup.');
   };
 
   const toggleRequired = async (group: VariantGroup) => {
@@ -27,6 +29,14 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
     setVariantGroups(prev => prev.map(g => g.id === group.id ? { ...g, is_required: newVal } : g));
     await supabase.from('variant_groups').update({ is_required: newVal }).eq('id', group.id);
     toast(newVal ? 'Dijadikan wajib ✅' : 'Dijadikan opsional ✅');
+  };
+
+  const toggleMulti = async (group: VariantGroup) => {
+    const newVal = !group.is_multi;
+    const { error } = await supabase.from('variant_groups').update({ is_multi: newVal }).eq('id', group.id);
+    if (error) return toast('Gagal. Sudah jalankan SQL pesan sendiri terbaru?');
+    setVariantGroups(prev => prev.map(g => g.id === group.id ? { ...g, is_multi: newVal } : g));
+    toast(newVal ? 'Boleh pilih lebih dari 1 ✅' : 'Hanya boleh pilih 1 ✅');
   };
 
   const deleteGroup = (id: string) => confirm('Hapus grup varian ini?', async () => {
@@ -59,6 +69,10 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
             <input type="checkbox" id="req-new" checked={newGroupRequired} onChange={e => setNewGroupRequired(e.target.checked)} className="w-4 h-4" />
             <label htmlFor="req-new" className="text-sm font-bold text-gray-600 cursor-pointer whitespace-nowrap">Wajib dipilih</label>
           </div>
+          <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4">
+            <input type="checkbox" id="multi-new" checked={newGroupMulti} onChange={e => setNewGroupMulti(e.target.checked)} className="w-4 h-4" />
+            <label htmlFor="multi-new" className="text-sm font-bold text-gray-600 cursor-pointer whitespace-nowrap">Boleh pilih lebih dari 1</label>
+          </div>
           <button onClick={addGroup} className="bg-orange-600 text-white font-black rounded-2xl px-6 py-3 text-sm shadow-md hover:bg-orange-700 active:scale-95">Buat Grup ✅</button>
         </div>
       </div>
@@ -82,6 +96,10 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
                   <button onClick={e => { e.stopPropagation(); toggleRequired(g); }}
                     className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all ${g.is_required ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
                     {g.is_required ? '🔴 Wajib (klik jadi opsional)' : '⚪ Opsional (klik jadi wajib)'}
+                  </button>
+                  <button onClick={e => { e.stopPropagation(); toggleMulti(g); }}
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all ${g.is_multi ? 'bg-blue-100 text-blue-600 hover:bg-blue-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
+                    {g.is_multi ? '☑️ Boleh pilih >1 (klik jadi pilih 1)' : '🔘 Pilih 1 saja (klik jadi boleh >1)'}
                   </button>
                 </div>
                 <p className="text-xs text-gray-500">

@@ -7,7 +7,7 @@ export type MenuItem = {
   is_visible?: boolean | null;
   sort_order?: number | null;
 };
-export type VariantGroup = { id: string; name: string; is_required: boolean };
+export type VariantGroup = { id: string; name: string; is_required: boolean; is_multi?: boolean };
 export type VariantOption = { id: string; group_id: string; option_name: string; price_add: number };
 export type MenuVariantGroup = { id: string; menu_id: string; group_id: string };
 export type SelectedVariant = { group_id: string; group_name: string; option_name: string; price_add: number };

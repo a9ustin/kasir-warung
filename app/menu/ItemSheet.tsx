@@ -12,29 +12,33 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
   item: MenuItem; variants: VariantSet; canOrder: boolean; forcePickup: boolean; hint?: string;
   onAdd: (l: CartLine) => void; onClose: () => void;
 }) {
-  const [picks, setPicks] = useState<Record<string, VariantOption>>({});
+  const [picks, setPicks] = useState<Record<string, VariantOption[]>>({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
   const [takeaway, setTakeaway] = useState(forcePickup);
   const sold = !!item.is_sold_out;
-  const chosen = Object.values(picks);
+  const chosen = Object.values(picks).flat();
   const unit = Math.max(item.price + chosen.reduce((s, o) => s + o.price_add, 0), 0);
-  const missing = variants.filter(v => v.group.is_required && !picks[v.group.id]).map(v => v.group.name);
+  const missing = variants.filter(v => v.group.is_required && !picks[v.group.id]?.length).map(v => v.group.name);
 
   const toggle = (g: VariantGroup, o: VariantOption) => {
     if (!canOrder || sold) return;
     setPicks(p => {
-      const n = { ...p };
-      if (n[g.id]?.id === o.id && !g.is_required) delete n[g.id]; else n[g.id] = o;
+      const cur = p[g.id] ?? [];
+      const has = cur.some(x => x.id === o.id);
+      let next: VariantOption[];
+      if (g.is_multi) next = has ? cur.filter(x => x.id !== o.id) : [...cur, o];
+      else next = has ? (g.is_required ? cur : []) : [o]; // pilih 1: ganti; opsional boleh dibatalkan
+      const n = { ...p }; if (next.length) n[g.id] = next; else delete n[g.id];
       return n;
     });
   };
 
   const add = () => {
     if (missing.length) return;
-    const vs: SoVariant[] = variants.filter(v => picks[v.group.id]).map(v => ({
-      group_id: v.group.id, group_name: v.group.name, option_name: picks[v.group.id].option_name, price_add: picks[v.group.id].price_add,
-    }));
+    const vs: SoVariant[] = variants.flatMap(v => (picks[v.group.id] ?? []).map(o => ({
+      group_id: v.group.id, group_name: v.group.name, option_name: o.option_name, price_add: o.price_add,
+    })));
     const tk = forcePickup || takeaway;
     onAdd({ key: lineKey(item.id, vs, tk, note), menu_id: item.id, name: item.name, qty, note: note.trim(), takeaway: tk, variants: vs, unit });
   };
@@ -60,13 +64,13 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
           {variants.map(({ group, opts }) => (
             <div key={group.id} className="mt-4">
               <p className="text-[11px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
-                {group.name}{group.is_required ? ' · wajib pilih' : ' · boleh dikosongkan'}
+                {group.name}{group.is_required ? ' · wajib pilih' : ' · boleh dikosongkan'}{group.is_multi ? ' · boleh lebih dari 1' : ''}
               </p>
               <div className="flex flex-wrap gap-2">
                 {opts.map(o => {
-                  const on = picks[group.id]?.id === o.id;
+                  const on = !!picks[group.id]?.some(x => x.id === o.id);
                   return (
-                    <button key={o.id} type="button" disabled={!canOrder || sold} onClick={() => toggle(group, o)}
+                    <button key={o.id} type="button" disabled={!canOrder || sold} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
                       className={`text-xs font-bold border-2 rounded-xl px-3 py-2 transition ${on ? 'bg-orange-600 border-orange-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-800'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
                       {o.option_name}{' '}
                       {o.price_add !== 0 && <span className={on ? 'text-orange-100' : o.price_add > 0 ? 'text-orange-600' : 'text-green-600'}>{priceDelta(o.price_add)}</span>}
