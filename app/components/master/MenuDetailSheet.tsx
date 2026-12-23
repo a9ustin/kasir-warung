@@ -36,7 +36,11 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
       toast('Foto terunggah, tekan Simpan 📷');
     } catch (e) {
       console.error(e);
-      toast('Gagal unggah foto. Sudah jalankan SQL menu digital?');
+      const m = String((e as { message?: string })?.message ?? e ?? '');
+      toast(/bucket not found/i.test(m) ? 'Tempat foto belum ada. Jalankan supabase-menu-digital.sql dulu.'
+        : /row-level security|not authorized|unauthorized|policy/i.test(m) ? 'Tidak diizinkan unggah. Pastikan sudah login, dan jalankan supabase-menu-digital.sql.'
+        : /fetch|network/i.test(m) ? 'Tidak ada internet.'
+        : `Gagal unggah foto: ${m.slice(0, 70)}`);
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 
