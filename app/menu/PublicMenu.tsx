@@ -52,7 +52,6 @@ export default function PublicMenu() {
   const [addTo, setAddTo] = useState<string | null>(null);
   const [service, setService] = useState<'DINE' | 'PICKUP'>('DINE');
   const [name, setName] = useState('');
-  const [orderNote, setOrderNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [toast, setToast] = useState('');
@@ -150,13 +149,13 @@ export default function PublicMenu() {
       ? { custom: true, name: l.name, qty: l.qty, note: l.note, takeaway: l.takeaway }
       : { menu_id: l.menu_id!, qty: l.qty, note: l.note, takeaway: l.takeaway, variants: l.variants.map(v => ({ group_id: v.group_id, option_name: v.option_name })) });
     const res = await placeOrder({
-      table: table.label, service: isKasirTable ? service : 'DINE', name: addTo ? '' : name, note: orderNote, items, addTo,
+      table: table.label, service: isKasirTable ? service : 'DINE', name: addTo ? '' : name, note: '', items, addTo,
     });
     setBusy(false);
     if (res.error || !res.id) { reloadSo.current(); return setOrderError(res.error ?? 'Gagal mengirim pesanan.'); }
     try { if (name.trim()) localStorage.setItem('kbsName', name.trim()); } catch { /* abaikan */ }
     if (!addTo) { const a = { id: res.id, table: table.label, at: Date.now() }; saveActive(a); setActive(a); }
-    setAddTo(null); setLines(() => []); setOrderNote(''); setCartOpen(false); setStatusOpen(true);
+    setAddTo(null); setLines(() => []); setCartOpen(false); setStatusOpen(true);
     reloadSo.current();
   };
   const variantsOf = (m: MenuItem) =>
@@ -261,7 +260,7 @@ export default function PublicMenu() {
       {cartOpen && table && (
         <CartSheet lines={lines} setLines={setLines} tableLabel={table.label} isKasirTable={isKasirTable}
           service={service} setService={setService} adding={!!addTo}
-          name={name} setName={setName} note={orderNote} setNote={setOrderNote}
+          name={name} setName={setName}
           busy={busy} error={orderError} onSubmit={submit} onClose={() => setCartOpen(false)} />
       )}
 

@@ -4,10 +4,10 @@ import { rp } from '../lib/format';
 import { estimate, itemVariantText, type CartLine } from './cart';
 
 /** Keranjang pelanggan: ubah jumlah, bungkus/makan di sini, tambah pesanan di luar menu, lalu kirim. */
-export default function CartSheet({ lines, setLines, tableLabel, isKasirTable, service, setService, adding, name, setName, note, setNote, busy, error, onSubmit, onClose }: {
+export default function CartSheet({ lines, setLines, tableLabel, isKasirTable, service, setService, adding, name, setName, busy, error, onSubmit, onClose }: {
   lines: CartLine[]; setLines: (fn: (p: CartLine[]) => CartLine[]) => void;
   tableLabel: string; isKasirTable: boolean; service: 'DINE' | 'PICKUP'; setService: (s: 'DINE' | 'PICKUP') => void;
-  adding: boolean; name: string; setName: (s: string) => void; note: string; setNote: (s: string) => void;
+  adding: boolean; name: string; setName: (s: string) => void;
   busy: boolean; error: string; onSubmit: () => void; onClose: () => void;
 }) {
   const [cName, setCName] = useState('');
@@ -32,6 +32,13 @@ export default function CartSheet({ lines, setLines, tableLabel, isKasirTable, s
           <div>
             <h2 className="font-black text-xl">{adding ? 'Tambah pesanan' : 'Keranjang'}</h2>
             <p className="text-xs font-bold text-gray-400">{isKasirTable ? 'Pesan di kasir' : `Meja: ${tableLabel}`}</p>
+            {!adding && (
+              <label className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-xs font-bold text-gray-400">Nama:</span>
+                <input value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder="Boleh dikosongkan"
+                  className="min-w-0 w-44 bg-transparent border-b border-dashed border-gray-300 focus:border-orange-500 text-xs font-black text-gray-900 outline-none placeholder:text-gray-300 placeholder:font-bold py-0.5" />
+              </label>
+            )}
           </div>
           <button onClick={onClose} className="text-gray-400 text-3xl leading-none">×</button>
         </div>
@@ -86,8 +93,6 @@ export default function CartSheet({ lines, setLines, tableLabel, isKasirTable, s
             <p className="text-[11px] font-medium text-gray-500 mt-1.5">Harganya nanti diisi kasir.</p>
           </div>
 
-          {!adding && <input value={name} onChange={e => setName(e.target.value)} maxLength={40} placeholder="Nama (boleh dikosongkan)" className={input} />}
-          <input value={note} onChange={e => setNote(e.target.value)} maxLength={200} placeholder="Catatan untuk seluruh pesanan (opsional)" className={input} />
         </div>
 
         <div className="px-5 pb-5 pt-3 border-t border-gray-100">
