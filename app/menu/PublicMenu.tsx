@@ -187,7 +187,8 @@ export default function PublicMenu() {
       .map(l => groups.find(g => g.id === l.group_id))
       .filter(Boolean)
       .map(g => ({ group: g as VariantGroup, opts: options.filter(o => o.group_id === g!.id) }))
-      .filter(x => x.opts.length > 0);
+      .filter(x => x.opts.length > 0)
+      .sort((a, b) => Number(!!b.group.is_required) - Number(!!a.group.is_required)); // wajib dulu, opsional (ekstra) di bawah; urutan lain tetap
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-gray-900 pb-28">

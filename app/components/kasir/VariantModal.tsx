@@ -11,7 +11,8 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
   const [selected, setSelected] = useState<SelectedVariant[]>([]);
   const [note, setNote] = useState('');
   const [qty, setQty] = useState(1);
-  const activeGroups = groups.filter(g => menuGroupIds.includes(g.id));
+  const activeGroups = groups.filter(g => menuGroupIds.includes(g.id))
+    .sort((a, b) => Number(!!b.is_required) - Number(!!a.is_required)); // wajib dulu, opsional (ekstra) di bawah
   const toggle = (group: VariantGroup, opt: VariantOption) => {
     const exists = selected.find(s => s.group_id === group.id && s.option_name === opt.option_name);
     const mine = { group_id: group.id, group_name: group.name, option_name: opt.option_name, price_add: opt.price_add };
