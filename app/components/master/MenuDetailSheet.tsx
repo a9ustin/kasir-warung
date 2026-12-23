@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../supabase';
 import { resizeToBlob } from '../../lib/image';
 import type { ToastFn } from '../../hooks/useToast';
@@ -17,11 +17,25 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
   const [sortOrder, setSortOrder] = useState(String(menu.sort_order ?? 0));
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [drag, setDrag] = useState(false);
+  const busyRef = useRef(false);
+  const pickRef = useRef<(f: File) => void>(() => {});
+  busyRef.current = busy;
 
   const pathOf = (url: string | null | undefined) => {
     const m = url ? new RegExp(`/${BUCKET}/([^?]+)`).exec(url) : null;
     return m ? decodeURIComponent(m[1]) : null;
   };
+
+  // Tempel gambar dari clipboard (Ctrl+V) saat lembar ini terbuka
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const f = Array.from(e.clipboardData?.files ?? []).find(x => x.type.startsWith('image/'));
+      if (f && !busyRef.current) { e.preventDefault(); pickRef.current(f); }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -43,6 +57,8 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
         : `Gagal unggah foto: ${m.slice(0, 70)}`);
     } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   };
+
+  pickRef.current = pick;
 
   const save = async () => {
     setBusy(true);
@@ -72,7 +88,15 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
         <div className="p-5 space-y-4">
           <div>
             <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-2">Foto</p>
-            <div className="flex items-center gap-4">
+            <div
+              onDragOver={e => { e.preventDefault(); if (!busy) setDrag(true); }}
+              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
+              onDrop={e => {
+                e.preventDefault(); setDrag(false);
+                const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/'));
+                if (f && !busy) pick(f);
+              }}
+              className={`flex items-center gap-4 rounded-2xl p-2 -m-2 border-2 border-dashed transition-colors ${drag ? 'border-orange-500 bg-orange-50' : 'border-transparent'}`}>
               <div className="w-28 h-28 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center text-3xl shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {imageUrl ? <img src={imageUrl} alt="" className="w-full h-full object-cover" /> : '🍽️'}
@@ -83,7 +107,7 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
                 {imageUrl && <button disabled={busy} onClick={() => setImageUrl(null)} className="block text-xs font-black text-red-500">Hapus foto</button>}
               </div>
             </div>
-            <p className="text-[11px] text-gray-400 mt-1.5">Foto otomatis dikecilkan. Foto persegi / mendekati persegi paling bagus.</p>
+            <p className="text-[11px] text-gray-400 mt-1.5">Seret foto ke sini, atau klik tombol, atau tempel (Ctrl+V). Foto otomatis dikecilkan; foto persegi paling bagus.</p>
           </div>
 
           <div>
