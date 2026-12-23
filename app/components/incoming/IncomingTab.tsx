@@ -90,7 +90,7 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
   );
 }
 
-export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable, onNotify }: {
+export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, onUnblock, onFinish, onToggleStrict, onOpenTable, onOpenAll, onToggleKasir, onNotify }: {
   api: IncomingApi; orders: Order[];
   onAccept: (inc: Incoming, edits: ItemEdit[]) => Promise<void>;
   onReject: (inc: Incoming) => Promise<void>;
@@ -99,6 +99,8 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
   onFinish: (tableCode: string, unpaid: boolean) => void;
   onToggleStrict: () => void;
   onOpenTable: (code: string, open: boolean) => void;
+  onOpenAll: (open: boolean) => void;
+  onToggleKasir: () => void;
   onNotify: (msg: string) => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -157,6 +159,13 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
           </button>
           <a href="/cetak-qr" target="_blank" rel="noreferrer" className="text-xs font-black px-3 py-2 rounded-xl bg-gray-100 text-gray-600">🖨️ Cetak QR meja</a>
         </div>
+        <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+          <div>
+            <p className="font-black text-sm">QR di depan kasir: <span className={api.kasirOff ? 'text-gray-500' : 'text-green-600'}>{api.kasirOff ? 'MATI' : 'AKTIF'}</span></p>
+            <p className="text-xs font-bold text-gray-400">Khusus QR &quot;Kasir&quot; (Dine In / Pick Up). QR meja tidak terpengaruh.</p>
+          </div>
+          <button onClick={onToggleKasir} className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.kasirOff ? 'bg-green-600 text-white' : 'bg-red-50 text-red-600'}`}>{api.kasirOff ? 'Nyalakan' : 'Matikan'}</button>
+        </div>
         <details className="rounded-2xl bg-gray-50 border border-gray-100 p-3">
           <summary className="text-xs font-black text-gray-600 cursor-pointer">⏰ Atur jam · sekarang {dot(api.hours.open)}–{dot(closeAt)}{api.hours.closeToday ? ' (hari ini)' : ''}</summary>
           <div className="mt-3 space-y-3">
@@ -203,10 +212,16 @@ export default function IncomingTab({ api, orders, onAccept, onReject, onBlock, 
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-black">Meja harus dibuka kasir: <span className={api.strict ? 'text-orange-600' : 'text-gray-500'}>{api.strict ? 'HIDUP' : 'MATI'}</span></p>
-            <p className="text-xs font-bold text-gray-400">{api.strict ? 'Pelanggan baru bisa memesan setelah kamu menekan Buka di meja itu.' : 'Normal: scan QR langsung bisa memesan. Nyalakan kalau ada pesanan iseng.'}</p>
+            <p className="text-xs font-bold text-gray-400">{api.strict ? 'Pelanggan baru bisa memesan di meja yang sudah kamu Buka. Meja tetap terbuka walau di-Selesai-kan, sampai kamu menekan Tutup.' : 'Normal: scan QR langsung bisa memesan. Nyalakan kalau ada pesanan iseng.'}</p>
           </div>
           <button onClick={onToggleStrict} className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.strict ? 'bg-gray-100 text-gray-700' : 'bg-orange-600 text-white'}`}>{api.strict ? 'Matikan' : 'Nyalakan'}</button>
         </div>
+        {api.strict && (
+          <div className="flex gap-2">
+            <button onClick={() => onOpenAll(true)} className="flex-1 bg-green-600 text-white font-black text-xs py-2.5 rounded-xl active:scale-95">Buka semua meja</button>
+            <button onClick={() => onOpenAll(false)} className="flex-1 bg-gray-100 text-gray-600 font-black text-xs py-2.5 rounded-xl active:scale-95">Tutup semua</button>
+          </div>
+        )}
         {api.strict && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {TABLES.filter(t => t.code !== 'kasir').map(t => {

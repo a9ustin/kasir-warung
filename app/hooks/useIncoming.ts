@@ -32,6 +32,7 @@ export function useIncoming() {
   const [available, setAvailable] = useState(true);
   const [manualOff, setManualOffState] = useState(false);
   const [strict, setStrictState] = useState(false);
+  const [kasirOff, setKasirOffState] = useState(false);
   const [hours, setHours] = useState<Hours>({ open: '07:00', close: '19:00', closeToday: null });
   const [opened, setOpened] = useState<string[]>([]);
   const [blocked, setBlocked] = useState<BlockedClient[]>([]);
@@ -48,20 +49,20 @@ export function useIncoming() {
   }, []);
 
   const fetchSwitch = useCallback(async () => {
-    const { data } = await supabase.from('app_settings').select('key,value').in('key', ['self_order_off', 'tables_need_open', 'open_time', 'close_time', 'close_today']);
+    const { data } = await supabase.from('app_settings').select('key,value').in('key', ['self_order_off', 'tables_need_open', 'kasir_qr_off', 'open_time', 'close_time', 'close_today']);
     const val = (k: string) => data?.find(r => r.key === k)?.value || '';
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
     const ov = val('close_today');
     setHours({ open: val('open_time') || '07:00', close: val('close_time') || '19:00', closeToday: ov.startsWith(today) && ov.length >= 16 ? ov.slice(11, 16) : null });
     setManualOffState(!!data?.some(r => r.key === 'self_order_off' && r.value === '1'));
     setStrictState(!!data?.some(r => r.key === 'tables_need_open' && r.value === '1'));
+    setKasirOffState(!!data?.some(r => r.key === 'kasir_qr_off' && r.value === '1'));
   }, []);
 
   /** Meja yang sedang dibuka kasir + HP yang diblokir. */
   const fetchExtra = useCallback(async () => {
-    const since = new Date(Date.now() - 6 * 3600000).toISOString();
     const [o, b] = await Promise.all([
-      supabase.from('opened_tables').select('table_code').gte('opened_at', since),
+      supabase.from('opened_tables').select('table_code'),
       supabase.from('blocked_clients').select('*').order('blocked_at', { ascending: false }),
     ]);
     if (!o.error) setOpened((o.data ?? []).map(r => r.table_code as string));
@@ -200,8 +201,8 @@ export function useIncoming() {
   /** Meja selesai (pelanggan pergi): pesanan berikutnya dari meja ini jadi pesanan baru. */
   const finishTable = async (tableCode: string): Promise<boolean> => {
     const { error } = await supabase.from('incoming_orders').update({ status: 'done' }).eq('table_code', tableCode).eq('status', 'accepted');
-    await supabase.from('opened_tables').delete().eq('table_code', tableCode);
-    fetchRows(); fetchExtra();
+    // meja yang sudah dibuka tetap terbuka; ditutup hanya lewat tombol Tutup
+    fetchRows();
     return !error;
   };
 
@@ -231,6 +232,18 @@ export function useIncoming() {
     const { error } = await supabase.from('opened_tables').upsert({ table_code: code, opened_at: new Date().toISOString() });
     fetchExtra(); return !error;
   };
+  const openAll = async (codes: string[], open: boolean): Promise<boolean> => {
+    const { error } = open
+      ? await supabase.from('opened_tables').upsert(codes.map(c => ({ table_code: c, opened_at: new Date().toISOString() })))
+      : await supabase.from('opened_tables').delete().in('table_code', codes);
+    fetchExtra(); return !error;
+  };
+  const setKasirOff = async (off: boolean): Promise<boolean> => {
+    const prev = kasirOff; setKasirOffState(off);
+    const { error } = await supabase.from('app_settings').upsert({ key: 'kasir_qr_off', value: off ? '1' : '', updated_at: new Date().toISOString() });
+    if (error) { console.error(error); setKasirOffState(prev); return false; }
+    return true;
+  };
   const closeTable = async (code: string): Promise<boolean> => {
     const { error } = await supabase.from('opened_tables').delete().eq('table_code', code);
     fetchExtra(); return !error;
@@ -250,6 +263,6 @@ export function useIncoming() {
     fetchExtra(); return !error;
   };
 
-  return { rows, pending, available, manualOff, setManualOff, hours, saveHours, saveCloseToday, strict, setStrict, opened, openTable, closeTable, blocked, blockClient, unblockClient, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
+  return { rows, pending, available, manualOff, setManualOff, hours, saveHours, saveCloseToday, strict, setStrict, opened, openTable, closeTable, openAll, kasirOff, setKasirOff, blocked, blockClient, unblockClient, soundReady, unlock, beep, refresh: fetchRows, accept, reject, finishTable };
 }
 export type IncomingApi = ReturnType<typeof useIncoming>;

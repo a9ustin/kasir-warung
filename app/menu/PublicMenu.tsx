@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
 import { HOURS, SHOP } from '../lib/shop';
 import {
-  detectTable, dotTime, fetchSoState, fetchTableState, loadActive, tableByLabel, placeOrder, saveActive,
+  detectTable, dotTime, fetchSoState, fetchStatus, fetchTableState, loadActive, tableByLabel, placeOrder, saveActive,
   type ActiveOrder, type CartPayloadItem, type SoState, type TableDef,
 } from '../lib/self-order';
 import type { MenuItem, MenuVariantGroup, VariantGroup, VariantOption } from '../types';
@@ -56,6 +56,7 @@ export default function PublicMenu() {
   const [orderError, setOrderError] = useState('');
   const [toast, setToast] = useState('');
   const reloadSo = useRef<() => void>(() => {});
+  const finishActiveRef = useRef<() => void>(() => {});
 
   const setLines = (fn: (p: CartLine[]) => CartLine[]) => setLinesState(p => { const n = fn(p); saveCart(n); return n; });
 
@@ -63,8 +64,21 @@ export default function PublicMenu() {
     // meja dari alamat; kalau tidak ada, pakai meja dari pesanan yang masih berjalan (pelanggan duduk lama)
     const act = loadActive();
     setTable(detectTable() ?? tableByLabel(act?.table)); setLinesState(loadCart()); setActive(act);
-    try { setName(localStorage.getItem('kbsName') || ''); } catch { /* abaikan */ }
   }, []);
+
+  // pesanan lama yang sudah Selesai di kasir (atau sudah tidak ada) dilepas otomatis, supaya scan berikutnya mulai dari awal
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    const check = () => fetchStatus(active.id).then(r => {
+      if (alive && r && (r.phase === 'done' || r.phase === 'gone')) finishActiveRef.current();
+    });
+    check();
+    const t = setInterval(check, 30000);
+    const vis = () => { if (!document.hidden) check(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+  }, [active]);
 
   // status buka/tutup dari server (jam otomatis + tombol OFF kasir)
   useEffect(() => {
@@ -117,6 +131,7 @@ export default function PublicMenu() {
   const open = so?.in_hours ?? openFromClock;
   const openT = dotTime(so?.open_time ?? `${String(HOURS.open).padStart(2, '0')}:00`);
   const closeT = dotTime(so?.close_time ?? `${String(HOURS.close).padStart(2, '0')}:00`);
+  const isKasirTable = table?.code === 'kasir';
   const tState = so?.table_state ?? 'free';
   const canOrder = !!table && so?.open === true && !so?.blocked && (tState === 'free' || tState === 'mine');
   /** Alasan tidak bisa memesan (null = bisa, atau belum tahu). */
@@ -124,13 +139,13 @@ export default function PublicMenu() {
     : so.blocked ? 'HP ini tidak bisa memesan lewat web. Silakan pesan langsung ke kasir 🙏'
     : !so.open ? (so.manual_off ? 'Pesan dari HP sedang dimatikan. Silakan pesan langsung ke kasir 🙏' : `Pesan dari HP dibuka ${dotTime(so.open_time ?? '07:00')}–${dotTime(so.close_time ?? '19:00')}. Silakan pesan ke kasir 🙏`)
     : tState === 'busy' ? 'Meja ini sedang dipakai pemesan lain. Kamu tetap bisa melihat menu 🙂'
-    : tState === 'closed' ? 'Meja ini belum dibuka. Panggil kasir untuk membuka meja ya 🙏'
+    : tState === 'closed' ? (isKasirTable ? 'Pesan lewat QR kasir sedang dimatikan. Silakan pesan langsung ke kasir 🙏' : 'Meja ini belum dibuka. Panggil kasir untuk membuka meja ya 🙏')
     : null;
-  const isKasirTable = table?.code === 'kasir';
   const forcePickup = addTo ? false : isKasirTable && service === 'PICKUP';
   const cart = estimate(lines);
 
   const finishActive = () => { saveActive(null); setActive(null); setStatusOpen(false); setAddTo(null); reloadSo.current(); };
+  finishActiveRef.current = finishActive;
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2200); };
 
   const addLine = (l: CartLine) => {
@@ -153,9 +168,8 @@ export default function PublicMenu() {
     });
     setBusy(false);
     if (res.error || !res.id) { reloadSo.current(); return setOrderError(res.error ?? 'Gagal mengirim pesanan.'); }
-    try { if (name.trim()) localStorage.setItem('kbsName', name.trim()); } catch { /* abaikan */ }
     if (!addTo) { const a = { id: res.id, table: table.label, at: Date.now() }; saveActive(a); setActive(a); }
-    setAddTo(null); setLines(() => []); setCartOpen(false); setStatusOpen(true);
+    setAddTo(null); setName(''); setLines(() => []); setCartOpen(false); setStatusOpen(true);
     reloadSo.current();
   };
   const variantsOf = (m: MenuItem) =>

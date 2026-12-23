@@ -30,7 +30,7 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
       const blob = await resizeToBlob(file);
       const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
       const path = `${menu.id}-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
+      const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' });
       if (error) throw error;
       setImageUrl(supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
       toast('Foto terunggah, tekan Simpan 📷');

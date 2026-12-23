@@ -13,7 +13,7 @@ import { rememberAddress } from '../lib/delivery';
 import { isNetworkError, saveOrder } from '../lib/orders-api';
 import { nextQueueNo } from '../lib/queue';
 import type { ItemEdit } from '../lib/incoming';
-import type { Incoming } from '../lib/self-order';
+import { TABLES, type Incoming } from '../lib/self-order';
 import { rp, unitPrice, variantLabel } from '../lib/format';
 import { dpOf, remainderOf } from '../lib/payment';
 import { fmtPickup } from '../lib/schedule';
@@ -86,6 +86,14 @@ export default function KasirApp() {
   const toggleStrict = async () => {
     const on = !incoming.strict;
     if (await incoming.setStrict(on)) toast.show(on ? 'Meja harus dibuka kasir: HIDUP' : 'Meja harus dibuka kasir: MATI'); else failMsg();
+  };
+  const openAllTables = async (open: boolean) => {
+    const codes = TABLES.filter(t => t.code !== 'kasir').map(t => t.label);
+    if (await incoming.openAll(codes, open)) toast.show(open ? 'Semua meja dibuka ✅' : 'Semua meja ditutup'); else failMsg();
+  };
+  const toggleKasirQr = async () => {
+    const off = !incoming.kasirOff;
+    if (await incoming.setKasirOff(off)) toast.show(off ? 'QR kasir dimatikan' : 'QR kasir dinyalakan ✅'); else failMsg();
   };
   const openTable = async (code: string, open: boolean) => {
     if (await (open ? incoming.openTable(code) : incoming.closeTable(code))) toast.show(open ? `${code} dibuka ✅` : `${code} ditutup`); else failMsg();
@@ -226,7 +234,7 @@ export default function KasirApp() {
 
           {activeTab === 'MASUK' && (
             <IncomingTab api={incoming} orders={orders.orders} onAccept={acceptIncoming} onReject={rejectIncoming} onBlock={blockIncoming} onUnblock={unblockClient}
-              onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} onNotify={toast.show} />
+              onFinish={finishTable} onToggleStrict={toggleStrict} onOpenTable={openTable} onOpenAll={openAllTables} onToggleKasir={toggleKasirQr} onNotify={toast.show} />
           )}
 
           {activeTab === 'TRACKER' && (
