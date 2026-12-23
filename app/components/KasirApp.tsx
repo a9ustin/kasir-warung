@@ -144,23 +144,37 @@ export default function KasirApp() {
 
     if (editId && !navigator.onLine) return toast.show('Sedang offline. Edit pesanan belum bisa disimpan.');
 
-    const res = navigator.onLine ? await saveOrder(payload, editId) : { error: new Error('offline'), dropped: [] as string[] };
-    if (res.error) {
-      // Pesanan baru + tidak ada internet → simpan di HP, terkirim otomatis nanti
-      if (!editId && isNetworkError(res.error)) {
-        outbox.enqueue(payload, cart.customerName, cart.total);
-        if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
-        cart.clear(); switchTab('TRACKER');
-        return toast.show('Offline: pesanan disimpan di HP & terkirim otomatis nanti 📡');
+    if (editId) {
+      // edit pesanan lama: tunggu hasilnya dulu (jarang dilakukan)
+      const res = await saveOrder(payload, editId);
+      if (res.error) { console.error(res.error); return toast.show('Gagal proses!'); }
+      if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
+      cart.clear(); switchTab('TRACKER'); orders.fetchOrders();
+      return toast.show(res.dropped.length ? `Tersimpan, tapi kolom ${res.dropped.join(', ')} belum ada. Jalankan SQL terbaru di Supabase.` : 'Pesanan diperbarui ✅');
+    }
+
+    // Pesanan baru: tampil di dapur SEKETIKA, dikirim ke server di belakang layar.
+    // Kalau gagal (offline / error), disimpan di HP dan dicoba lagi otomatis, jadi tidak hilang.
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const withId = { ...payload, id, created_at: createdAt };
+    const name = cart.customerName, total = cart.total, delivery = cart.isDelivery, addr = cart.deliveryAddress;
+    const settle = orders.addLocal({ ...withId, cancelled_at: null } as unknown as Order);
+    if (delivery) rememberAddress(addr);
+    cart.clear(); switchTab('TRACKER');
+    toast.show('Dikirim ke dapur! 🍳');
+    (async () => {
+      const res = navigator.onLine ? await saveOrder(withId) : { error: new Error('offline'), dropped: [] as string[] };
+      if (!res.error) {
+        settle(true);
+        if (res.dropped.length) toast.show(`Tersimpan, tapi kolom ${res.dropped.join(', ')} belum ada. Jalankan SQL terbaru di Supabase.`);
+        return;
       }
       console.error(res.error);
-      return toast.show('Gagal proses!');
-    }
-    if (cart.isDelivery) rememberAddress(cart.deliveryAddress);
-    cart.clear(); switchTab('TRACKER');
-    toast.show(res.dropped.length
-      ? `Tersimpan, tapi kolom ${res.dropped.join(', ')} belum ada. Jalankan SQL terbaru di Supabase.`
-      : 'Dikirim ke dapur! 🍳');
+      settle(false);
+      outbox.enqueue(withId, name, total, id);
+      toast.show(isNetworkError(res.error) ? 'Offline: pesanan disimpan di HP & terkirim otomatis nanti 📡' : 'Gagal terkirim. Disimpan di HP & dicoba lagi otomatis ⚠️');
+    })();
   };
 
   // ── Print ──

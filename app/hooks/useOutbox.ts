@@ -52,11 +52,11 @@ export function useOutbox(onSynced: () => void) {
   }, [pending.length, flush]);
 
   /** Simpan order baru ke antrean. Mengembalikan id order. */
-  const enqueue = (payload: Record<string, unknown>, name: string, total: number) => {
-    const id = crypto.randomUUID();
+  const enqueue = (payload: Record<string, unknown>, name: string, total: number, existingId?: string) => {
+    const id = existingId ?? (payload.id as string | undefined) ?? crypto.randomUUID();
     const item: Pending = {
       id, name, total, queuedAt: new Date().toISOString(),
-      payload: { ...payload, id, created_at: new Date().toISOString() },
+      payload: { ...payload, id, created_at: (payload.created_at as string | undefined) ?? new Date().toISOString() },
     };
     const list = [...loadOutbox(), item];
     saveOutbox(list); setPending(list);
