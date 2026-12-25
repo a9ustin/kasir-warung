@@ -33,10 +33,10 @@ export default function KasirTab({ menu, cart, queueNo, onSubmit, onPrint, toast
         {!mobileOpen && (
           <div className="fixed bottom-0 left-0 right-0 bg-white p-4 border-t shadow-[0_-4px_20px_rgba(0,0,0,0.08)] z-50 xl:hidden flex justify-between items-center">
             <div>
-              <p className="text-xs text-gray-500 font-bold">{cart.items.reduce((a, c) => a + (Number(c.qty) || 0), 0)} item</p>
-              <p className="text-lg font-black text-orange-600">{rp(cart.remainder)}</p>
+              <p className="text-xs text-[#766E68] font-medium">{cart.items.reduce((a, c) => a + (Number(c.qty) || 0), 0)} item</p>
+              <p className="text-lg font-semibold text-[#94474A]">{rp(cart.remainder)}</p>
             </div>
-            <button onClick={() => setMobileOpen(true)} className="bg-orange-600 text-white font-black px-5 py-3 rounded-2xl shadow-lg text-sm">🛒 Buka Kasir</button>
+            <button onClick={() => setMobileOpen(true)} className="bg-[#F0C9C4] text-[#4A2020] font-semibold px-5 py-3 rounded-2xl shadow-lg text-sm">🛒 Buka Kasir</button>
           </div>
         )}
       </div>

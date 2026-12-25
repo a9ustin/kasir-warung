@@ -37,20 +37,20 @@ export default function TrackerTab({ orders, cancelled, onRestore, ...actions }:
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-5">
       {columns.map(col => (
-        <div key={col.key} className="bg-white p-5 rounded-3xl border min-h-[60vh] shadow-sm">
-          <h3 className="font-black text-lg mb-5 border-b pb-3 flex justify-between items-center">
+        <div key={col.key} className="bg-white p-5 rounded-3xl border min-h-[60vh]">
+          <h3 className="font-semibold text-lg mb-5 border-b pb-3 flex justify-between items-center">
             {col.title}
-            <span className="bg-orange-100 text-orange-600 px-2.5 py-0.5 rounded-full text-sm font-bold">{col.list.length}</span>
+            <span className="bg-[#F6E6E3] text-[#94474A] px-2.5 py-0.5 rounded-full text-sm font-medium">{col.list.length}</span>
           </h3>
           {col.list.map(o => <OrderCard key={o.id} order={o} now={now} {...actions} />)}
         </div>
       ))}
 
       {upcoming.length > 0 && (
-        <div className="md:col-span-2 bg-white p-5 rounded-3xl border border-indigo-100 shadow-sm">
-          <h3 className="font-black text-lg mb-5 border-b pb-3 flex justify-between items-center">
+        <div className="md:col-span-2 bg-white p-5 rounded-3xl border border-[#C9D9EE]">
+          <h3 className="font-semibold text-lg mb-5 border-b pb-3 flex justify-between items-center">
             📅 Pesanan Mendatang
-            <span className="bg-indigo-100 text-indigo-600 px-2.5 py-0.5 rounded-full text-sm font-bold">{upcoming.length}</span>
+            <span className="bg-[#E0EAF5] text-[#33567D] px-2.5 py-0.5 rounded-full text-sm font-medium">{upcoming.length}</span>
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
             {upcoming.map(o => <OrderCard key={o.id} order={o} now={now} {...actions} />)}
@@ -59,16 +59,16 @@ export default function TrackerTab({ orders, cancelled, onRestore, ...actions }:
       )}
 
       {cancelledToday.length > 0 && (
-        <details className="md:col-span-2 bg-white p-5 rounded-3xl border border-red-100 shadow-sm">
-          <summary className="font-black text-sm cursor-pointer text-red-600">🚫 Dibatalkan hari ini ({cancelledToday.length})</summary>
+        <details className="md:col-span-2 bg-white p-5 rounded-3xl border border-[#F0D5D1]">
+          <summary className="font-semibold text-sm cursor-pointer text-[#94474A]">🚫 Dibatalkan hari ini ({cancelledToday.length})</summary>
           <div className="mt-3 space-y-2">
             {cancelledToday.map(o => (
-              <div key={o.id} className="flex items-center justify-between gap-3 bg-gray-50 rounded-xl px-3 py-2">
+              <div key={o.id} className="flex items-center justify-between gap-3 bg-[#FBF8F5] rounded-xl px-3 py-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-gray-500 line-through truncate">{o.queue_no ? `#${o.queue_no} ` : ''}{o.customer_name}</p>
-                  <p className="text-[11px] text-gray-400 font-bold">{jam(o.created_at)} · Rp {o.total.toLocaleString('id-ID')}</p>
+                  <p className="text-sm font-medium text-[#766E68] line-through truncate">{o.queue_no ? `#${o.queue_no} ` : ''}{o.customer_name}</p>
+                  <p className="text-[11px] text-[#9A918A] font-medium">{jam(o.created_at)} · Rp {o.total.toLocaleString('id-ID')}</p>
                 </div>
-                <button onClick={() => onRestore(o.id)} className="shrink-0 text-xs font-black bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg">↩ Pulihkan</button>
+                <button onClick={() => onRestore(o.id)} className="shrink-0 text-xs font-semibold bg-white border border-[#E3DBD3] text-[#5C5450] px-3 py-1.5 rounded-lg">↩ Pulihkan</button>
               </div>
             ))}
           </div>

@@ -29,3 +29,9 @@ body {
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Warna garis bawaan lembut (sebelumnya hitam) dan kotak centang selaras dengan tema */
+@layer base {
+  *, ::after, ::before, ::backdrop { border-color: #F0EAE3; }
+}
+input[type="checkbox"], input[type="radio"] { accent-color: #94474A; }

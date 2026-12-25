@@ -33,49 +33,49 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
   return (
     <div className="fixed inset-0 z-[80] bg-black/50 flex items-end justify-center" onClick={onClose}>
       <div className="bg-white w-full max-w-lg rounded-t-3xl max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 bg-gray-300 rounded-full" /></div>
-        <div className="px-5 pt-2 pb-4 border-b border-gray-100">
+        <div className="flex justify-center pt-3 pb-1"><div className="w-10 h-1 bg-[#E6DFD8] rounded-full" /></div>
+        <div className="px-5 pt-2 pb-4 border-b border-[#F0EAE3]">
           <div className="flex justify-between items-start">
-            <div><h2 className="font-black text-xl text-gray-900">{menu.name}</h2>
-              <p className="text-orange-600 font-bold text-lg mt-0.5">Rp {menu.price.toLocaleString('id-ID')}</p></div>
-            <button onClick={onClose} className="text-gray-400 text-3xl leading-none">×</button>
+            <div><h2 className="font-semibold text-xl text-[#3B3633]">{menu.name}</h2>
+              <p className="text-[#94474A] font-medium text-lg mt-0.5">Rp {menu.price.toLocaleString('id-ID')}</p></div>
+            <button onClick={onClose} className="text-[#9A918A] text-3xl leading-none">×</button>
           </div>
         </div>
-        <div className="px-5 py-4 border-b border-gray-100">
-          <p className="text-xs font-black text-gray-500 uppercase tracking-wider mb-3">Jenis Pesanan</p>
+        <div className="px-5 py-4 border-b border-[#F0EAE3]">
+          <p className="text-xs font-semibold text-[#766E68] uppercase tracking-wider mb-3">Jenis Pesanan</p>
           <div className="flex gap-3">
             {(['Take Away', 'Dine In'] as const).map(t => (
-              <button key={t} onClick={() => setOrderType(t)} className={`flex-1 py-2.5 rounded-2xl font-bold text-sm border-2 transition-all ${orderType === t ? 'bg-orange-600 border-orange-600 text-white' : 'border-gray-200 text-gray-600'}`}>
+              <button key={t} onClick={() => setOrderType(t)} className={`flex-1 py-2.5 rounded-2xl font-medium text-sm border transition-all ${orderType === t ? 'bg-[#F0C9C4] border-[#E3B3AD] text-[#4A2020]' : 'border-[#EEE7E0] text-[#5C5450]'}`}>
                 {t === 'Take Away' ? '🛍 Bungkus' : '🍽 Makan Sini'}
               </button>
             ))}
           </div>
         </div>
         {activeGroups.map(group => (
-          <div key={group.id} className="px-5 py-4 border-b border-gray-100">
+          <div key={group.id} className="px-5 py-4 border-b border-[#F0EAE3]">
             <div className="flex items-center gap-2 mb-3">
-              <p className="text-xs font-black text-gray-700 uppercase tracking-wider">{group.name}</p>
-              {group.is_required && <span className="text-[10px] font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">Wajib</span>}
-              <span className="text-[10px] font-bold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{group.is_multi ? 'Boleh pilih lebih dari 1' : 'Pilih 1'}</span>
+              <p className="text-xs font-semibold text-[#5C5450] uppercase tracking-wider">{group.name}</p>
+              {group.is_required && <span className="text-[10px] font-medium bg-[#F8ECEA] text-[#94474A] px-2 py-0.5 rounded-full">Wajib</span>}
+              <span className="text-[10px] font-medium bg-[#F1EBE5] text-[#766E68] px-2 py-0.5 rounded-full">{group.is_multi ? 'Boleh pilih lebih dari 1' : 'Pilih 1'}</span>
             </div>
             <div className="flex flex-col gap-2">
               {options.filter(o => o.group_id === group.id).map(opt => {
                 const isSelected = selected.some(s => s.group_id === group.id && s.option_name === opt.option_name);
                 return (
-                  <button key={opt.id} disabled={!!opt.is_sold_out} onClick={() => toggle(group, opt)} className={`flex justify-between items-center p-3.5 rounded-2xl border-2 transition-all text-left ${opt.is_sold_out ? 'opacity-50 cursor-not-allowed border-gray-100 bg-gray-50' : ''} ${isSelected ? 'border-orange-600 bg-orange-50' : 'border-gray-100 bg-gray-50'}`}>
+                  <button key={opt.id} disabled={!!opt.is_sold_out} onClick={() => toggle(group, opt)} className={`flex justify-between items-center p-3.5 rounded-2xl border transition-all text-left ${opt.is_sold_out ? 'opacity-50 cursor-not-allowed border-[#F0EAE3] bg-[#FBF8F5]' : ''} ${isSelected ? 'border-[#E3B3AD] bg-[#F6E6E3]' : 'border-[#F0EAE3] bg-[#FBF8F5]'}`}>
                     <div className="flex items-center gap-3">
                       {group.is_multi ? (
-                        <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${isSelected ? 'bg-orange-600 border-orange-600' : 'border-gray-300 bg-white'}`}>
-                          {isSelected && <span className="text-white text-xs font-black">✓</span>}
+                        <div className={`w-4 h-4 rounded-[5px] flex items-center justify-center shrink-0 ${isSelected ? 'bg-[#94474A]' : 'border-[1.5px] border-[#CFC5BC] bg-white'}`}>
+                          {isSelected && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}
                         </div>
                       ) : (
-                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-orange-600 bg-white' : 'border-gray-300 bg-white'}`}>
-                          {isSelected && <span className="w-2.5 h-2.5 rounded-full bg-orange-600" />}
+                        <div className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 bg-white ${isSelected ? 'border-[#94474A]' : 'border-[#CFC5BC]'}`}>
+                          {isSelected && <span className="w-2 h-2 rounded-full bg-[#94474A]" />}
                         </div>
                       )}
-                      <span className={`font-semibold text-sm ${isSelected ? 'text-orange-700' : 'text-gray-700'}`}>{opt.option_name}</span>
+                      <span className={`font-semibold text-sm ${isSelected ? 'text-[#94474A]' : 'text-[#5C5450]'}`}>{opt.option_name}</span>
                     </div>
-                    {opt.is_sold_out ? <span className="text-[10px] font-black bg-red-500 text-white px-2 py-0.5 rounded-full">HABIS</span> : <span className={`text-xs font-bold ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>
+                    {opt.is_sold_out ? <span className="text-[10px] font-semibold bg-[#F8ECEA] text-[#94474A] px-2 py-0.5 rounded-full">HABIS</span> : <span className={`text-xs font-medium ${opt.price_add > 0 ? 'text-[#94474A]' : opt.price_add < 0 ? 'text-[#2E5E3E]' : 'text-[#9A918A]'}`}>
                       {priceDelta(opt.price_add)}
                     </span>}
                   </button>
@@ -84,18 +84,18 @@ export default function VariantModal({ menu, defaultOrderType, groups, options, 
             </div>
           </div>
         ))}
-        <div className="px-5 py-4 border-b border-gray-100">
-          <p className="text-xs font-black text-gray-900 uppercase tracking-wider mb-2">Catatan (Opsional)</p>
-          <input placeholder="Contoh: jangan pedas..." value={note} onChange={e => setNote(e.target.value)} className="w-full bg-white border-2 border-gray-200 p-3 rounded-2xl text-sm text-gray-900 outline-none focus:border-orange-600" />
+        <div className="px-5 py-4 border-b border-[#F0EAE3]">
+          <p className="text-xs font-semibold text-[#3B3633] uppercase tracking-wider mb-2">Catatan (Opsional)</p>
+          <input placeholder="Contoh: jangan pedas..." value={note} onChange={e => setNote(e.target.value)} className="w-full bg-white border border-[#EEE7E0] p-3 rounded-2xl text-sm text-[#3B3633] outline-none focus:border-[#E3B3AD]" />
         </div>
         <div className="px-5 py-4 pb-8">
           <div className="flex gap-3 items-center">
-            <div className="flex items-center gap-2 bg-gray-100 rounded-2xl px-2 py-2 shrink-0">
-              <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-8 h-8 rounded-xl bg-white shadow-sm font-black text-gray-600 hover:text-orange-600 flex items-center justify-center text-lg">−</button>
-              <span className="w-8 text-center font-black text-base text-gray-900">{qty}</span>
-              <button onClick={() => setQty(q => q + 1)} className="w-8 h-8 rounded-xl bg-orange-600 text-white font-black flex items-center justify-center text-lg shadow-sm hover:bg-orange-700">+</button>
+            <div className="flex items-center gap-2 bg-[#F1EBE5] rounded-2xl px-2 py-2 shrink-0">
+              <button onClick={() => setQty(q => Math.max(1, q - 1))} className="w-8 h-8 rounded-xl bg-white font-semibold text-[#5C5450] hover:text-[#94474A] flex items-center justify-center text-lg">−</button>
+              <span className="w-8 text-center font-semibold text-base text-[#3B3633]">{qty}</span>
+              <button onClick={() => setQty(q => q + 1)} className="w-8 h-8 rounded-xl bg-[#F0C9C4] text-[#4A2020] font-semibold flex items-center justify-center text-lg hover:bg-[#F0C9C4]">+</button>
             </div>
-            <button onClick={handleAdd} disabled={!allRequiredFilled} className={`flex-1 py-4 rounded-2xl font-black text-sm transition-all ${allRequiredFilled ? 'bg-orange-600 text-white shadow-lg active:scale-95' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}>
+            <button onClick={handleAdd} disabled={!allRequiredFilled} className={`flex-1 py-4 rounded-2xl font-semibold text-sm transition-all ${allRequiredFilled ? 'bg-[#F0C9C4] text-[#4A2020] active:scale-95' : 'bg-[#EFE9E3] text-[#9A918A] cursor-not-allowed'}`}>
               {allRequiredFilled ? `Keranjang · Rp ${(finalPrice * qty).toLocaleString('id-ID')}` : `Pilih ${missingRequired.join(', ')} dulu`}
             </button>
           </div>

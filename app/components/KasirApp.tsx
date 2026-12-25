@@ -235,9 +235,9 @@ export default function KasirApp() {
     <>
       <ConfirmDialog dialog={dialog} onClose={close} />
       <CardSheet open={cardsOpen} onClose={() => setCardsOpen(false)} onPrint={printer.printCard}
-        autoReview={printer.autoReview} onAutoReview={printer.setAutoReview} />
+        autoReview={printer.autoReview} onAutoReview={printer.setAutoReview} density={printer.density} onDensity={printer.setDensity} />
 
-      <div className="min-h-screen bg-[#FAF9F6] text-gray-900 font-sans pb-10">
+      <div className="min-h-screen bg-[#FAF9F6] text-[#3B3633] font-sans pb-10">
         <Navbar activeTab={activeTab} onSwitch={switchTab} onOpenCards={() => setCardsOpen(true)} badges={{ MASUK: incoming.pending.length }} />
         <SyncBanner online={outbox.online} pending={outbox.pending} onFlush={outbox.flush} />
 
@@ -266,7 +266,7 @@ export default function KasirApp() {
             <>
               <MasterTab subTab={masterSubTab} onSubTab={switchMasterSubTab} data={menu} toast={toast.show} confirm={confirm} />
               <div className="mt-8 pt-5 border-t flex justify-end">
-                <button onClick={logout} className="text-xs font-black text-gray-500 bg-gray-100 hover:bg-gray-200 px-4 py-2.5 rounded-xl">🔒 Keluar akun</button>
+                <button onClick={logout} className="text-xs font-semibold text-[#766E68] bg-[#F1EBE5] hover:bg-[#EFE9E3] px-4 py-2.5 rounded-xl">🔒 Keluar akun</button>
               </div>
             </>
           )}

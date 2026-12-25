@@ -25,47 +25,47 @@ export default function CartItemRow({ item, onDelta, onQtyChange, onQtyBlur, onE
   };
 
   return (
-    <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-100">
+    <div className="bg-[#FBF8F5] p-3.5 rounded-2xl border border-[#F0EAE3]">
       <div className="flex justify-between items-start gap-2">
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-sm leading-snug">
+          <p className="font-medium text-sm leading-snug">
             {item.name}
-            {item.isEdited && <span className="ml-1.5 text-[9px] font-bold bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded-full align-middle">diubah</span>}
+            {item.isEdited && <span className="ml-1.5 text-[9px] font-medium bg-[#FDF6DE] text-[#6F5410] px-1.5 py-0.5 rounded-full align-middle">diubah</span>}
           </p>
-          {item.selectedVariants.length > 0 && <p className="text-xs text-orange-500 font-semibold mt-0.5">{item.selectedVariants.map(v => v.option_name).join(', ')}</p>}
-          <p className="text-xs text-gray-400 mt-0.5">{item.orderType} · {rp(item.finalPrice)} × {Number(item.qty) || 1} = {rp(item.finalPrice * (Number(item.qty) || 1))}</p>
+          {item.selectedVariants.length > 0 && <p className="text-xs text-[#94474A] font-semibold mt-0.5">{item.selectedVariants.map(v => v.option_name).join(', ')}</p>}
+          <p className="text-xs text-[#9A918A] mt-0.5">{item.orderType} · {rp(item.finalPrice)} × {Number(item.qty) || 1} = {rp(item.finalPrice * (Number(item.qty) || 1))}</p>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <button onClick={() => (editing ? setEditing(false) : startEdit())} title="Edit nama / harga" className={`w-8 h-8 rounded-xl border text-sm flex items-center justify-center ${editing ? 'bg-yellow-100 border-yellow-300' : 'bg-white border-gray-200'}`}>✏️</button>
-          <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl px-1 py-1 shadow-sm">
-            <button onClick={() => onDelta(-1)} className="text-gray-500 hover:text-orange-600 font-black w-6 h-6 flex items-center justify-center">−</button>
-            <input type="number" value={item.qty} onChange={e => onQtyChange(e.target.value)} onBlur={onQtyBlur} className="w-7 text-center text-sm font-bold bg-transparent outline-none" />
-            <button onClick={() => onDelta(1)} className="text-gray-500 hover:text-orange-600 font-black w-6 h-6 flex items-center justify-center">+</button>
+          <button onClick={() => (editing ? setEditing(false) : startEdit())} title="Edit nama / harga" className={`w-8 h-8 rounded-xl border text-sm flex items-center justify-center ${editing ? 'bg-[#FDF6DE] border-[#EBD38A]' : 'bg-white border-[#EEE7E0]'}`}>✏️</button>
+          <div className="flex items-center gap-1 bg-white border border-[#EEE7E0] rounded-xl px-1 py-1">
+            <button onClick={() => onDelta(-1)} className="text-[#766E68] hover:text-[#94474A] font-semibold w-6 h-6 flex items-center justify-center">−</button>
+            <input type="number" value={item.qty} onChange={e => onQtyChange(e.target.value)} onBlur={onQtyBlur} className="w-7 text-center text-sm font-medium bg-transparent outline-none" />
+            <button onClick={() => onDelta(1)} className="text-[#766E68] hover:text-[#94474A] font-semibold w-6 h-6 flex items-center justify-center">+</button>
           </div>
         </div>
       </div>
 
       {editing ? (
-        <div className="mt-3 pt-3 border-t border-dashed border-gray-200 space-y-2">
+        <div className="mt-3 pt-3 border-t border-dashed border-[#EEE7E0] space-y-2">
           <div>
-            <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Nama</p>
-            <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-white border-2 border-gray-200 focus:border-orange-500 rounded-xl p-2.5 text-sm font-bold outline-none" />
+            <p className="text-[10px] font-medium text-[#766E68] uppercase mb-1">Nama</p>
+            <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-white border border-[#EEE7E0] focus:border-[#E3B3AD] rounded-xl p-2.5 text-sm font-medium outline-none" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Harga satuan (Rp)</p>
-            <input type="number" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} className="w-full bg-white border-2 border-gray-200 focus:border-orange-500 rounded-xl p-2.5 text-sm font-bold outline-none" />
+            <p className="text-[10px] font-medium text-[#766E68] uppercase mb-1">Harga satuan (Rp)</p>
+            <input type="number" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} className="w-full bg-white border border-[#EEE7E0] focus:border-[#E3B3AD] rounded-xl p-2.5 text-sm font-medium outline-none" />
           </div>
           <div>
-            <p className="text-[10px] font-bold text-gray-500 uppercase mb-1">Catatan</p>
-            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Opsional" className="w-full bg-white border-2 border-gray-200 focus:border-orange-500 rounded-xl p-2.5 text-sm outline-none" />
+            <p className="text-[10px] font-medium text-[#766E68] uppercase mb-1">Catatan</p>
+            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Opsional" className="w-full bg-white border border-[#EEE7E0] focus:border-[#E3B3AD] rounded-xl p-2.5 text-sm outline-none" />
           </div>
           <div className="flex gap-2 pt-1">
-            <button onClick={() => setEditing(false)} className="flex-1 py-2 rounded-xl bg-gray-200 text-gray-600 font-bold text-xs">Batal</button>
-            <button onClick={save} disabled={!valid} className={`flex-1 py-2 rounded-xl font-black text-xs ${valid ? 'bg-orange-600 text-white' : 'bg-gray-200 text-gray-400'}`}>Simpan</button>
+            <button onClick={() => setEditing(false)} className="flex-1 py-2 rounded-xl bg-[#E6DFD8] text-[#5C5450] font-medium text-xs">Batal</button>
+            <button onClick={save} disabled={!valid} className={`flex-1 py-2 rounded-xl font-semibold text-xs ${valid ? 'bg-[#F0C9C4] text-[#4A2020]' : 'bg-[#EFE9E3] text-[#9A918A]'}`}>Simpan</button>
           </div>
         </div>
       ) : (
-        item.note && <p className="text-xs text-red-400 mt-1 italic">📝 {item.note}</p>
+        item.note && <p className="text-xs text-[#94474A] mt-1 italic">📝 {item.note}</p>
       )}
     </div>
   );

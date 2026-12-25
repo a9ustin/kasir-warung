@@ -69,11 +69,22 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
               <div className="flex flex-wrap gap-2">
                 {opts.map(o => {
                   const on = !!picks[group.id]?.some(x => x.id === o.id);
+                  const gone = !!o.is_sold_out;
+                  const mark = group.is_multi ? (
+                    <span className={`w-4 h-4 rounded-[5px] flex items-center justify-center shrink-0 ${on ? 'bg-[#94474A]' : 'border-[1.5px] border-[#CFC5BC]'}`}>
+                      {on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>}
+                    </span>
+                  ) : (
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 border-[1.5px] ${on ? 'border-[#94474A]' : 'border-[#CFC5BC]'}`}>
+                      {on && <span className="w-2 h-2 rounded-full bg-[#94474A]" />}
+                    </span>
+                  );
                   return (
-                    <button key={o.id} type="button" disabled={!canOrder || sold || !!o.is_sold_out} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
-                      className={`text-xs font-medium border-2 rounded-xl px-3 py-2 transition ${o.is_sold_out ? 'bg-[#F1EBE5] border-[#F0EAE3] text-[#9A918A] line-through' : on ? 'bg-[#F0C9C4] border-[#F0C9C4] text-[#4A2020]' : 'bg-[#FBF8F5] border-[#EEE7E0] text-[#3B3633]'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
-                      {o.option_name}{' '}
-                      {o.is_sold_out ? <span className="no-underline text-[10px] font-semibold text-[#94474A] inline-block" style={{ textDecoration: 'none' }}>habis</span> : o.price_add !== 0 && <span className={on ? 'text-[#6E3436]' : o.price_add > 0 ? 'text-[#94474A]' : 'text-[#2E5E3E]'}>{priceDelta(o.price_add)}</span>}
+                    <button key={o.id} type="button" disabled={!canOrder || sold || gone} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
+                      className={`flex items-center gap-2 text-[13.5px] border rounded-[14px] px-3.5 py-2.5 transition ${gone ? 'bg-[#F6F1EC] border-[#F0EAE3] text-[#9A918A]' : on ? 'bg-[#F8E3E0] border-[#E9B8B3] text-[#4A2020] font-medium' : 'bg-white border-[#EEE7E0] text-[#3B3633]'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
+                      {mark}
+                      <span className={gone ? 'line-through' : ''}>{o.option_name}</span>
+                      {gone ? <span className="text-[11px] text-[#9A918A]">habis</span> : o.price_add !== 0 && <span className="text-[#94474A] font-medium">{priceDelta(o.price_add)}</span>}
                     </button>
                   );
                 })}

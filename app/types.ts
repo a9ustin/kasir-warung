@@ -5,7 +5,7 @@ export type MenuItem = {
   description?: string | null;
   /** false = disembunyikan dari menu publik (tetap ada di kasir). */
   is_visible?: boolean | null;
-  sort_order?: number | null;
+  sort_order?: number | null; category_order?: number | null;
 };
 export type VariantGroup = { id: string; name: string; is_required: boolean; is_multi?: boolean };
 export type VariantOption = { id: string; group_id: string; option_name: string; price_add: number; is_sold_out?: boolean | null };

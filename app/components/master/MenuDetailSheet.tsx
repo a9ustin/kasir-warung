@@ -74,20 +74,20 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
     onClose();
   };
 
-  const input = 'w-full bg-gray-50 border-2 border-gray-200 focus:border-orange-500 rounded-xl p-3 text-sm font-bold text-gray-900 outline-none';
+  const input = 'w-full bg-[#FBF8F5] border border-[#EEE7E0] focus:border-[#E3B3AD] rounded-xl p-3 text-sm font-medium text-[#3B3633] outline-none';
   return (
     <div className="fixed inset-0 z-[90] bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto text-gray-900" onClick={e => e.stopPropagation()}>
-        <div className="px-5 pt-5 pb-3 flex justify-between items-center border-b border-gray-100">
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto text-[#3B3633]" onClick={e => e.stopPropagation()}>
+        <div className="px-5 pt-5 pb-3 flex justify-between items-center border-b border-[#F0EAE3]">
           <div className="min-w-0">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Tampilan menu publik</p>
-            <h2 className="font-black text-lg truncate">{menu.name}</h2>
+            <p className="text-[10px] font-semibold text-[#9A918A] uppercase tracking-wider">Tampilan menu publik</p>
+            <h2 className="font-semibold text-lg truncate">{menu.name}</h2>
           </div>
-          <button onClick={onClose} className="text-gray-400 text-3xl leading-none">×</button>
+          <button onClick={onClose} className="text-[#9A918A] text-3xl leading-none">×</button>
         </div>
         <div className="p-5 space-y-4">
           <div>
-            <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-2">Foto</p>
+            <p className="text-[11px] font-semibold text-[#766E68] uppercase tracking-wider mb-2">Foto</p>
             <div
               onDragOver={e => { e.preventDefault(); if (!busy) setDrag(true); }}
               onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
@@ -96,38 +96,38 @@ export default function MenuDetailSheet({ menu, onClose, onSaved, toast }: {
                 const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/'));
                 if (f && !busy) pick(f);
               }}
-              className={`flex items-center gap-4 rounded-2xl p-2 -m-2 border-2 border-dashed transition-colors ${drag ? 'border-orange-500 bg-orange-50' : 'border-transparent'}`}>
-              <div className="w-28 h-28 rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center text-3xl shrink-0">
+              className={`flex items-center gap-4 rounded-2xl p-2 -m-2 border border-dashed transition-colors ${drag ? 'border-[#E3B3AD] bg-[#F6E6E3]' : 'border-transparent'}`}>
+              <div className="w-28 h-28 rounded-2xl bg-[#F1EBE5] border border-[#EEE7E0] overflow-hidden flex items-center justify-center text-3xl shrink-0">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {imageUrl ? <img src={imageUrl} alt="" className="w-full h-full object-cover" /> : '🍽️'}
               </div>
               <div className="space-y-2">
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={e => pick(e.target.files?.[0])} />
-                <button disabled={busy} onClick={() => fileRef.current?.click()} className="block bg-orange-600 text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-60">{busy ? 'Memproses...' : imageUrl ? 'Ganti foto' : '📷 Pilih foto'}</button>
-                {imageUrl && <button disabled={busy} onClick={() => setImageUrl(null)} className="block text-xs font-black text-red-500">Hapus foto</button>}
+                <button disabled={busy} onClick={() => fileRef.current?.click()} className="block bg-[#F0C9C4] text-[#4A2020] font-semibold text-xs px-4 py-2.5 rounded-xl disabled:opacity-60">{busy ? 'Memproses...' : imageUrl ? 'Ganti foto' : '📷 Pilih foto'}</button>
+                {imageUrl && <button disabled={busy} onClick={() => setImageUrl(null)} className="block text-xs font-semibold text-[#94474A]">Hapus foto</button>}
               </div>
             </div>
-            <p className="text-[11px] text-gray-400 mt-1.5">Seret foto ke sini, atau klik tombol, atau tempel (Ctrl+V). Foto otomatis dikecilkan; foto persegi paling bagus.</p>
+            <p className="text-[11px] text-[#9A918A] mt-1.5">Seret foto ke sini, atau klik tombol, atau tempel (Ctrl+V). Foto otomatis dikecilkan; foto persegi paling bagus.</p>
           </div>
 
           <div>
-            <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Deskripsi singkat</p>
+            <p className="text-[11px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Deskripsi singkat</p>
             <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Contoh: Nasi urap sayur, ayam bakar paha, sambal terasi." className={`${input} resize-none`} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Urutan</p>
+              <p className="text-[11px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Urutan</p>
               <input type="number" value={sortOrder} onChange={e => setSortOrder(e.target.value)} className={input} />
-              <p className="text-[10px] text-gray-400 mt-1">Angka kecil tampil lebih atas.</p>
+              <p className="text-[10px] text-[#9A918A] mt-1">Angka kecil tampil lebih atas.</p>
             </div>
-            <label className="flex items-center gap-2.5 bg-gray-50 border-2 border-gray-200 rounded-xl p-3 cursor-pointer self-start mt-5">
-              <input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} className="w-5 h-5 accent-orange-600" />
-              <span className="text-xs font-black">Tampil di menu publik</span>
+            <label className="flex items-center gap-2.5 bg-[#FBF8F5] border border-[#EEE7E0] rounded-xl p-3 cursor-pointer self-start mt-5">
+              <input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)} className="w-5 h-5 accent-[#94474A]" />
+              <span className="text-xs font-semibold">Tampil di menu publik</span>
             </label>
           </div>
 
-          <button disabled={busy} onClick={save} className="w-full bg-gray-900 text-white font-black py-3.5 rounded-2xl active:scale-95 disabled:opacity-60">Simpan</button>
+          <button disabled={busy} onClick={save} className="w-full bg-[#3B3633] text-white font-semibold py-3.5 rounded-2xl active:scale-95 disabled:opacity-60">Simpan</button>
         </div>
       </div>
     </div>

@@ -9,34 +9,34 @@ export default function ScheduleBox({ cart }: { cart: CartApi }) {
   const later = scheduleMode === 'LATER';
   const verb = isDelivery ? 'antar' : 'ambil';
   const chip = (active: boolean) =>
-    `px-2.5 py-1.5 rounded-lg text-[11px] font-black border-2 transition-all ${active ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-200 text-gray-600'}`;
+    `px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all ${active ? 'bg-[#E0EAF5] border-[#9DB8DA] text-[#33567D]' : 'bg-white border-[#EEE7E0] text-[#5C5450]'}`;
 
   return (
     <div className="mb-4">
       <div className="flex gap-2">
-        <button onClick={chooseNow} className={`flex-1 py-2 rounded-2xl font-bold text-xs border-2 transition-all ${!later ? 'bg-orange-600 border-orange-600 text-white' : 'border-gray-200 text-gray-600 bg-white'}`}>⚡ Sekarang</button>
-        <button onClick={chooseLater} className={`flex-1 py-2 rounded-2xl font-bold text-xs border-2 transition-all ${later ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-200 text-gray-600 bg-white'}`}>📅 Nanti</button>
+        <button onClick={chooseNow} className={`flex-1 py-2 rounded-2xl font-medium text-xs border transition-all ${!later ? 'bg-[#F0C9C4] border-[#E3B3AD] text-[#4A2020]' : 'border-[#EEE7E0] text-[#5C5450] bg-white'}`}>⚡ Sekarang</button>
+        <button onClick={chooseLater} className={`flex-1 py-2 rounded-2xl font-medium text-xs border transition-all ${later ? 'bg-[#E0EAF5] border-[#9DB8DA] text-[#33567D]' : 'border-[#EEE7E0] text-[#5C5450] bg-white'}`}>📅 Nanti</button>
       </div>
 
       {later && (
-        <div className="mt-2 p-3 rounded-2xl bg-indigo-50 border border-indigo-100">
-          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Tanggal {verb}</p>
+        <div className="mt-2 p-3 rounded-2xl bg-[#E0EAF5] border border-[#C9D9EE]">
+          <p className="text-[10px] font-semibold text-[#33567D] uppercase tracking-wider mb-1.5">Tanggal {verb}</p>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {dayChips().map(c => (
               <button key={c.date} onClick={() => setPickupDate(c.date)} className={chip(pickupDate === c.date)}>{c.label}</button>
             ))}
           </div>
-          <input type="date" value={pickupDate} onChange={e => setPickupDate(e.target.value)} className="w-full bg-white border-2 border-indigo-100 focus:border-indigo-400 rounded-xl p-2.5 text-sm font-bold outline-none mb-2" />
+          <input type="date" value={pickupDate} onChange={e => setPickupDate(e.target.value)} className="w-full bg-white border border-[#C9D9EE] focus:border-[#9DB8DA] rounded-xl p-2.5 text-sm font-medium outline-none mb-2" />
 
-          <p className="text-[10px] font-black text-indigo-600 uppercase tracking-wider mb-1.5">Jam {verb}</p>
+          <p className="text-[10px] font-semibold text-[#33567D] uppercase tracking-wider mb-1.5">Jam {verb}</p>
           <div className="flex flex-wrap gap-1.5 mb-2">
             {TIME_CHIPS.map(t => (
               <button key={t} onClick={() => setPickupTime(t)} className={chip(pickupTime === t)}>{jamLabel(t)}</button>
             ))}
           </div>
-          <input type="time" value={pickupTime} onChange={e => setPickupTime(e.target.value)} className="w-full bg-white border-2 border-indigo-100 focus:border-indigo-400 rounded-xl p-2.5 text-sm font-bold outline-none" />
+          <input type="time" value={pickupTime} onChange={e => setPickupTime(e.target.value)} className="w-full bg-white border border-[#C9D9EE] focus:border-[#9DB8DA] rounded-xl p-2.5 text-sm font-medium outline-none" />
 
-          {pickupAt && <p className="mt-2 text-xs font-black text-indigo-700">📅 {isDelivery ? 'Diantar' : 'Diambil'} {fmtPickup(pickupAt)}</p>}
+          {pickupAt && <p className="mt-2 text-xs font-semibold text-[#33567D]">📅 {isDelivery ? 'Diantar' : 'Diambil'} {fmtPickup(pickupAt)}</p>}
         </div>
       )}
     </div>

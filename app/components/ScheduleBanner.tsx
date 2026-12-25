@@ -18,12 +18,12 @@ export default function ScheduleBanner({ orders }: { orders: Order[] }) {
   return (
     <div className="pt-4 space-y-2">
       {first && rel && (
-        <div className={`px-4 py-3 rounded-2xl border text-sm font-bold ${rel.urgent ? 'bg-red-50 border-red-200 text-red-700' : 'bg-indigo-50 border-indigo-200 text-indigo-700'}`}>
-          📅 Hari ini ada {today.length} pesanan terjadwal. Terdekat: <span className="font-black">{first.customer_name}</span> · {fmtPickup(first.pickup_at!).split(' · ')[1]} ({rel.text})
+        <div className={`px-4 py-3 rounded-2xl border text-sm font-medium ${rel.urgent ? 'bg-[#F8ECEA] border-[#F0D5D1] text-[#94474A]' : 'bg-[#E0EAF5] border-[#C9D9EE] text-[#33567D]'}`}>
+          📅 Hari ini ada {today.length} pesanan terjadwal. Terdekat: <span className="font-semibold">{first.customer_name}</span> · {fmtPickup(first.pickup_at!).split(' · ')[1]} ({rel.text})
         </div>
       )}
       {tomorrow.length > 0 && (
-        <div className="px-4 py-2.5 rounded-2xl border border-gray-200 bg-white text-xs font-bold text-gray-600">
+        <div className="px-4 py-2.5 rounded-2xl border border-[#EEE7E0] bg-white text-xs font-medium text-[#5C5450]">
           🗓 Besok ada {tomorrow.length} pesanan terjadwal · mulai {fmtPickup(tomorrow[0].pickup_at!).split(' · ')[1]} ({tomorrow[0].customer_name})
         </div>
       )}

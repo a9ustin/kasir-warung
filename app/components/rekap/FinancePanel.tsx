@@ -44,14 +44,14 @@ export default function FinancePanel({ periodLabel, expenses, closings, todayCas
     if (ok) { setCounted(''); setNote(''); toast('Kasir ditutup 🔒'); }
   };
 
-  const input = 'bg-gray-50 border-2 border-gray-200 focus:border-orange-500 rounded-xl p-2.5 text-sm font-bold outline-none';
+  const input = 'bg-[#FBF8F5] border border-[#EEE7E0] focus:border-[#E3B3AD] rounded-xl p-2.5 text-sm font-medium outline-none';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-      <div className="bg-white p-5 rounded-3xl border shadow-sm">
-        <h3 className="font-black text-base mb-3">🧾 Pengeluaran <span className="text-xs font-bold text-gray-400">({periodLabel})</span></h3>
+      <div className="bg-white p-5 rounded-3xl border">
+        <h3 className="font-semibold text-base mb-3">🧾 Pengeluaran <span className="text-xs font-medium text-[#9A918A]">({periodLabel})</span></h3>
         <div className="flex flex-wrap gap-1.5 mb-2">
-          {QUICK.map(q => <button key={q} onClick={() => setName(q)} className="px-2.5 py-1.5 rounded-lg text-[11px] font-black border-2 border-gray-200 text-gray-600 bg-white">{q}</button>)}
+          {QUICK.map(q => <button key={q} onClick={() => setName(q)} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-[#EEE7E0] text-[#5C5450] bg-white">{q}</button>)}
         </div>
         <div className="flex gap-2 mb-2">
           <input className={`${input} flex-1 min-w-0`} placeholder="Untuk apa?" value={name} onChange={e => setName(e.target.value)} />
@@ -62,52 +62,52 @@ export default function FinancePanel({ periodLabel, expenses, closings, todayCas
             <option value="Cash">Dari uang laci (Cash)</option>
             <option value="Lainnya">Dari sumber lain</option>
           </select>
-          <button onClick={add} className="bg-orange-600 text-white font-black px-5 rounded-xl text-sm active:scale-95">Catat</button>
+          <button onClick={add} className="bg-[#F0C9C4] text-[#4A2020] font-semibold px-5 rounded-xl text-sm active:scale-95">Catat</button>
         </div>
         <div className="max-h-56 overflow-y-auto space-y-1.5">
-          {expenses.length === 0 && <p className="text-xs text-gray-400 font-bold text-center py-4">Belum ada pengeluaran.</p>}
+          {expenses.length === 0 && <p className="text-xs text-[#9A918A] font-medium text-center py-4">Belum ada pengeluaran.</p>}
           {expenses.map(e => (
-            <div key={e.id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-xl px-3 py-2">
+            <div key={e.id} className="flex items-center justify-between gap-2 bg-[#FBF8F5] rounded-xl px-3 py-2">
               <div className="min-w-0">
-                <p className="text-sm font-bold truncate">{e.name}</p>
-                <p className="text-[10px] text-gray-400 font-bold">{tgl(e.spent_at)} · {e.paid_with}</p>
+                <p className="text-sm font-medium truncate">{e.name}</p>
+                <p className="text-[10px] text-[#9A918A] font-medium">{tgl(e.spent_at)} · {e.paid_with}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-sm font-black text-red-500">{rp(e.amount)}</span>
-                <button onClick={() => confirm(`Hapus pengeluaran "${e.name}"?`, async () => { if (await onDeleteExpense(e.id)) toast('Dihapus 🗑️'); })} className="text-xs text-gray-400 font-black">✕</button>
+                <span className="text-sm font-semibold text-[#94474A]">{rp(e.amount)}</span>
+                <button onClick={() => confirm(`Hapus pengeluaran "${e.name}"?`, async () => { if (await onDeleteExpense(e.id)) toast('Dihapus 🗑️'); })} className="text-xs text-[#9A918A] font-semibold">✕</button>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="bg-white p-5 rounded-3xl border shadow-sm">
-        <h3 className="font-black text-base mb-1">🔒 Tutup Kasir <span className="text-xs font-bold text-gray-400">(hari ini)</span></h3>
-        <p className="text-[11px] text-gray-400 font-bold mb-3">Cocokkan uang di laci dengan catatan aplikasi.</p>
-        <label className="block text-[10px] font-black text-gray-500 uppercase tracking-wider mb-1">Modal awal di laci</label>
+      <div className="bg-white p-5 rounded-3xl border">
+        <h3 className="font-semibold text-base mb-1">🔒 Tutup Kasir <span className="text-xs font-medium text-[#9A918A]">(hari ini)</span></h3>
+        <p className="text-[11px] text-[#9A918A] font-medium mb-3">Cocokkan uang di laci dengan catatan aplikasi.</p>
+        <label className="block text-[10px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Modal awal di laci</label>
         <input className={`${input} w-full mb-3`} type="number" inputMode="numeric" placeholder="0" value={opening} onChange={e => setOpening(e.target.value)} />
-        <div className="text-sm font-bold space-y-1 mb-3">
-          <div className="flex justify-between text-gray-500"><span>+ Cash masuk hari ini</span><span>{rp(todayCash)}</span></div>
-          <div className="flex justify-between text-gray-500"><span>− Pengeluaran cash</span><span>{rp(todayCashOut)}</span></div>
-          <div className="flex justify-between font-black border-t pt-1.5"><span>Seharusnya di laci</span><span>{rp(expected)}</span></div>
+        <div className="text-sm font-medium space-y-1 mb-3">
+          <div className="flex justify-between text-[#766E68]"><span>+ Cash masuk hari ini</span><span>{rp(todayCash)}</span></div>
+          <div className="flex justify-between text-[#766E68]"><span>− Pengeluaran cash</span><span>{rp(todayCashOut)}</span></div>
+          <div className="flex justify-between font-semibold border-t pt-1.5"><span>Seharusnya di laci</span><span>{rp(expected)}</span></div>
         </div>
-        <label className="block text-[10px] font-black text-gray-500 uppercase tracking-wider mb-1">Uang di laci (hitung sendiri)</label>
+        <label className="block text-[10px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Uang di laci (hitung sendiri)</label>
         <input className={`${input} w-full mb-2`} type="number" inputMode="numeric" placeholder="0" value={counted} onChange={e => setCounted(e.target.value)} />
         {counted && (
-          <p className={`text-sm font-black mb-2 ${diff === 0 ? 'text-green-600' : 'text-red-600'}`}>
+          <p className={`text-sm font-semibold mb-2 ${diff === 0 ? 'text-[#2E5E3E]' : 'text-[#94474A]'}`}>
             {diff === 0 ? '✅ Pas, tidak ada selisih' : diff > 0 ? `Lebih ${rp(diff)}` : `Kurang ${rp(-diff)}`}
           </p>
         )}
         <input className={`${input} w-full mb-3`} placeholder="Catatan (opsional)" value={note} onChange={e => setNote(e.target.value)} />
-        <button onClick={close} className="w-full bg-gray-900 text-white font-black py-3 rounded-2xl text-sm active:scale-95">Simpan tutup kasir</button>
+        <button onClick={close} className="w-full bg-[#3B3633] text-white font-semibold py-3 rounded-2xl text-sm active:scale-95">Simpan tutup kasir</button>
 
         {closings.length > 0 && (
           <div className="mt-4 pt-3 border-t space-y-1">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-wider mb-1">Riwayat terakhir</p>
+            <p className="text-[10px] font-semibold text-[#9A918A] uppercase tracking-wider mb-1">Riwayat terakhir</p>
             {closings.slice(0, 5).map(c => (
-              <div key={c.id} className="flex justify-between text-[11px] font-bold text-gray-600">
+              <div key={c.id} className="flex justify-between text-[11px] font-medium text-[#5C5450]">
                 <span>{tgl(c.closed_at)}</span>
-                <span>{rp(c.counted_cash)} <span className={c.difference === 0 ? 'text-green-600' : 'text-red-500'}>({c.difference === 0 ? 'pas' : (c.difference > 0 ? '+' : '−') + rp(Math.abs(c.difference))})</span></span>
+                <span>{rp(c.counted_cash)} <span className={c.difference === 0 ? 'text-[#2E5E3E]' : 'text-[#94474A]'}>({c.difference === 0 ? 'pas' : (c.difference > 0 ? '+' : '−') + rp(Math.abs(c.difference))})</span></span>
               </div>
             ))}
           </div>

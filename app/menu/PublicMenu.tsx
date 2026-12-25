@@ -1,4 +1,5 @@
 'use client';
+import { byMenuOrder, orderedCategories } from '../lib/order';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../supabase';
 import { priceDelta, rp } from '../lib/format';
@@ -13,7 +14,6 @@ import CartSheet from './CartSheet';
 import ItemSheet from './ItemSheet';
 import StatusSheet from './StatusSheet';
 
-const CATEGORY_ORDER = ['Nasi', 'Ala Carte', 'Snack', 'Minuman', 'Tambahan', 'Rokok', 'Sembako'];
 
 /** Menit sejak tengah malam, waktu Jakarta. */
 function jakartaMinutes() {
@@ -128,12 +128,12 @@ export default function PublicMenu() {
     const list = menus.filter(m => !q || m.name.toLowerCase().includes(q) || (m.description ?? '').toLowerCase().includes(q));
     const byCat = new Map<string, MenuItem[]>();
     for (const m of list) byCat.set(m.category, [...(byCat.get(m.category) ?? []), m]);
-    const rank = (c: string) => { const i = CATEGORY_ORDER.indexOf(c); return i === -1 ? 99 : i; };
+    const order = orderedCategories(menus);
     return [...byCat.entries()]
-      .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
+      .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
       .map(([cat, items]) => ({
         cat,
-        items: items.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name, 'id')),
+        items: items.sort(byMenuOrder),
       }));
   }, [menus, query]);
 

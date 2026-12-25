@@ -26,21 +26,21 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
   const isAdd = !!inc.add_to;
 
   return (
-    <div className={`rounded-3xl border-2 p-4 shadow-sm bg-white ${isAdd ? 'border-blue-300' : 'border-orange-300'}`}>
+    <div className={`rounded-3xl border p-4 bg-white ${isAdd ? 'border-[#9DB8DA]' : 'border-[#E3B3AD]'}`}>
       <div className="flex items-start justify-between gap-2 mb-2">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-black text-lg">{inc.table_code}</span>
-            {isAdd && <span className="text-[10px] font-black bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">➕ TAMBAHAN</span>}
-            {inc.table_code === 'Kasir' && <span className="text-[10px] font-black bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{inc.service === 'PICKUP' ? 'Pick Up' : 'Dine In'}</span>}
+            <span className="font-semibold text-lg">{inc.table_code}</span>
+            {isAdd && <span className="text-[10px] font-semibold bg-[#E0EAF5] text-[#33567D] px-2 py-0.5 rounded-full">➕ TAMBAHAN</span>}
+            {inc.table_code === 'Kasir' && <span className="text-[10px] font-semibold bg-[#F1EBE5] text-[#5C5450] px-2 py-0.5 rounded-full">{inc.service === 'PICKUP' ? 'Pick Up' : 'Dine In'}</span>}
           </div>
-          {inc.customer_name && <p className="text-xs font-bold text-gray-500">{inc.customer_name}</p>}
+          {inc.customer_name && <p className="text-xs font-medium text-[#766E68]">{inc.customer_name}</p>}
         </div>
-        <span className="text-[11px] font-bold text-gray-400 whitespace-nowrap">{ago(inc.created_at)}</span>
+        <span className="text-[11px] font-medium text-[#9A918A] whitespace-nowrap">{ago(inc.created_at)}</span>
       </div>
-      {inc.note && <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mb-2">📝 {inc.note}</p>}
+      {inc.note && <p className="text-xs font-medium text-[#6F5410] bg-[#FDF6DE] border border-[#F3E7B8] rounded-xl px-3 py-2 mb-2">📝 {inc.note}</p>}
 
-      <div className="divide-y divide-gray-50">
+      <div className="divide-y divide-[#F6F1EC]">
         {inc.items.map((it, i) => {
           const e = edits[i];
           const needPrice = !!it.custom && !e.rejected && !(e.unit && e.unit > 0);
@@ -48,26 +48,26 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
             <div key={i} className={`py-2.5 ${e.rejected ? 'opacity-50' : ''}`}>
               <div className="flex justify-between gap-2">
                 <div className="min-w-0">
-                  <p className={`text-sm font-black leading-snug ${e.rejected ? 'line-through' : ''}`}>{it.name}{it.custom && <span className="ml-1 text-[10px] font-black text-amber-600">DI LUAR MENU</span>}</p>
-                  <p className="text-[11px] font-bold text-gray-500">{[vtext(it.variants), it.takeaway ? '🥡 bungkus' : '🍽️ di sini', it.note ? `“${it.note}”` : ''].filter(Boolean).join(' · ')}</p>
+                  <p className={`text-sm font-semibold leading-snug ${e.rejected ? 'line-through' : ''}`}>{it.name}{it.custom && <span className="ml-1 text-[10px] font-semibold text-[#6F5410]">DI LUAR MENU</span>}</p>
+                  <p className="text-[11px] font-medium text-[#766E68]">{[vtext(it.variants), it.takeaway ? '🥡 bungkus' : '🍽️ di sini', it.note ? `“${it.note}”` : ''].filter(Boolean).join(' · ')}</p>
                 </div>
                 <button onClick={() => set(i, { rejected: !e.rejected })}
-                  className={`shrink-0 self-start text-[11px] font-black px-2.5 py-1 rounded-lg ${e.rejected ? 'bg-gray-100 text-gray-600' : 'bg-red-50 text-red-600'}`}>
+                  className={`shrink-0 self-start text-[11px] font-semibold px-2.5 py-1 rounded-lg ${e.rejected ? 'bg-[#F1EBE5] text-[#5C5450]' : 'bg-[#F8ECEA] text-[#94474A]'}`}>
                   {e.rejected ? '↩ Batal' : 'Tolak item'}
                 </button>
               </div>
               {!e.rejected && (
                 <div className="mt-1.5 flex items-center gap-2">
-                  <div className="flex items-center bg-gray-100 rounded-xl">
-                    <button onClick={() => set(i, { qty: Math.max(1, e.qty - 1) })} className="w-8 h-8 font-black text-gray-700">−</button>
-                    <span className="w-6 text-center font-black text-sm">{e.qty}</span>
-                    <button onClick={() => set(i, { qty: Math.min(99, e.qty + 1) })} className="w-8 h-8 font-black text-gray-700">+</button>
+                  <div className="flex items-center bg-[#F1EBE5] rounded-xl">
+                    <button onClick={() => set(i, { qty: Math.max(1, e.qty - 1) })} className="w-8 h-8 font-semibold text-[#5C5450]">−</button>
+                    <span className="w-6 text-center font-semibold text-sm">{e.qty}</span>
+                    <button onClick={() => set(i, { qty: Math.min(99, e.qty + 1) })} className="w-8 h-8 font-semibold text-[#5C5450]">+</button>
                   </div>
-                  <span className="text-xs font-bold text-gray-400">×</span>
+                  <span className="text-xs font-medium text-[#9A918A]">×</span>
                   <input type="number" inputMode="numeric" value={e.unit ?? ''} placeholder={needPrice ? 'isi harga' : 'harga'}
                     onChange={ev => set(i, { unit: ev.target.value === '' ? null : Math.max(0, Number(ev.target.value)) })}
-                    className={`w-28 rounded-xl px-2.5 py-1.5 text-sm font-black outline-none border-2 ${needPrice ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-gray-50 focus:border-orange-500'}`} />
-                  <span className="text-xs font-black text-gray-700 ml-auto">{rp((e.unit ?? 0) * e.qty)}</span>
+                    className={`w-28 rounded-xl px-2.5 py-1.5 text-sm font-semibold outline-none border ${needPrice ? 'border-[#EBD38A] bg-[#FDF6DE]' : 'border-[#EEE7E0] bg-[#FBF8F5] focus:border-[#E3B3AD]'}`} />
+                  <span className="text-xs font-semibold text-[#5C5450] ml-auto">{rp((e.unit ?? 0) * e.qty)}</span>
                 </div>
               )}
             </div>
@@ -76,17 +76,17 @@ function IncomingCard({ inc, onAccept, onReject, onBlock, busy }: {
       </div>
 
       <div className="flex items-baseline justify-between mt-2 mb-3">
-        <span className="text-xs font-bold text-gray-500">Total</span>
-        <span className="font-black text-xl">{rp(total)}</span>
+        <span className="text-xs font-medium text-[#766E68]">Total</span>
+        <span className="font-semibold text-xl">{rp(total)}</span>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        <button disabled={busy} onClick={() => onReject(inc.items)} className="col-span-1 bg-red-50 text-red-600 font-black py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-50">Tolak semua</button>
+        <button disabled={busy} onClick={() => onReject(inc.items)} className="col-span-1 bg-[#F8ECEA] text-[#94474A] font-semibold py-3 rounded-2xl text-sm active:scale-95 disabled:opacity-50">Tolak semua</button>
         <button disabled={busy || allRejected || missing > 0} onClick={() => onAccept(edits)}
-          className="col-span-2 bg-green-600 disabled:bg-gray-300 text-white font-black py-3 rounded-2xl text-sm active:scale-95">
+          className="col-span-2 bg-[#E1EEE2] disabled:bg-[#EFE9E3] text-[#2E5E3E] font-semibold py-3 rounded-2xl text-sm active:scale-95">
           {allRejected ? 'Semua item ditolak' : missing > 0 ? `Isi ${missing} harga dulu` : '✅ Terima'}
         </button>
       </div>
-      <button disabled={busy} onClick={onBlock} className="mt-2 w-full text-[11px] font-black text-gray-400 hover:text-red-600 py-1.5">🚫 Tolak &amp; blokir HP ini (pesanan iseng)</button>
+      <button disabled={busy} onClick={onBlock} className="mt-2 w-full text-[11px] font-semibold text-[#9A918A] hover:text-[#94474A] py-1.5">🚫 Tolak &amp; blokir HP ini (pesanan iseng)</button>
     </div>
   );
 }
@@ -110,42 +110,42 @@ function TableManager({ tables, busyLabels, onNotify, onConfirm }: {
     onNotify('Nama meja diganti ✅'); setEditing(null);
   };
   return (
-    <details className="bg-white rounded-3xl border p-4 shadow-sm">
-      <summary className="font-black cursor-pointer">🪑 Atur meja ({tables.active.length} aktif)</summary>
+    <details className="bg-white rounded-3xl border p-4">
+      <summary className="font-semibold cursor-pointer">🪑 Atur meja ({tables.active.length} aktif)</summary>
       <div className="mt-3 space-y-3">
-        {tables.missing && <p className="text-xs font-bold text-red-600 bg-red-50 rounded-xl px-3 py-2">Daftar meja belum aktif. Jalankan SQL &quot;pesan sendiri&quot; terbaru di Supabase dulu.</p>}
-        <p className="text-xs font-bold text-gray-400">Meja yang disembunyikan atau dihapus tidak bisa dipakai memesan (QR-nya jadi &quot;meja tidak dikenal&quot;). QR lama tetap berlaku walau nama meja diganti.</p>
-        <div className="divide-y divide-gray-50">
+        {tables.missing && <p className="text-xs font-medium text-[#94474A] bg-[#F8ECEA] rounded-xl px-3 py-2">Daftar meja belum aktif. Jalankan SQL &quot;pesan sendiri&quot; terbaru di Supabase dulu.</p>}
+        <p className="text-xs font-medium text-[#9A918A]">Meja yang disembunyikan atau dihapus tidak bisa dipakai memesan (QR-nya jadi &quot;meja tidak dikenal&quot;). QR lama tetap berlaku walau nama meja diganti.</p>
+        <div className="divide-y divide-[#F6F1EC]">
           {tables.all.map(t => {
             const used = busyLabels.has(t.label);
             return (
               <div key={t.code} className={`py-2 flex items-center gap-2 ${t.active ? '' : 'opacity-50'}`}>
                 {editing === t.code ? (
                   <>
-                    <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={24} autoFocus className="flex-1 min-w-0 border rounded-xl px-3 py-1.5 text-sm font-bold" />
-                    <button onClick={() => saveRename(t.code)} className="shrink-0 text-xs font-black bg-green-600 text-white px-3 py-2 rounded-xl">Simpan</button>
-                    <button onClick={() => setEditing(null)} className="shrink-0 text-xs font-black bg-gray-100 text-gray-600 px-3 py-2 rounded-xl">Batal</button>
+                    <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={24} autoFocus className="flex-1 min-w-0 border rounded-xl px-3 py-1.5 text-sm font-medium" />
+                    <button onClick={() => saveRename(t.code)} className="shrink-0 text-xs font-semibold bg-[#E1EEE2] text-[#2E5E3E] px-3 py-2 rounded-xl">Simpan</button>
+                    <button onClick={() => setEditing(null)} className="shrink-0 text-xs font-semibold bg-[#F1EBE5] text-[#5C5450] px-3 py-2 rounded-xl">Batal</button>
                   </>
                 ) : (
                   <>
-                    <p className="flex-1 min-w-0 truncate font-black text-sm">{t.label}{!t.active && <span className="ml-1.5 text-[10px] font-black text-gray-400">DISEMBUNYIKAN</span>}{used && <span className="ml-1.5 text-[10px] font-black text-red-500">DIPAKAI</span>}</p>
-                    <button onClick={() => { setEditing(t.code); setDraft(t.label); }} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-2.5 py-1.5 rounded-lg">Ganti nama</button>
-                    <button onClick={async () => { if (!(await tables.setActive(t.code, !t.active))) fail(); }} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-2.5 py-1.5 rounded-lg">{t.active ? 'Sembunyikan' : 'Tampilkan'}</button>
+                    <p className="flex-1 min-w-0 truncate font-semibold text-sm">{t.label}{!t.active && <span className="ml-1.5 text-[10px] font-semibold text-[#9A918A]">DISEMBUNYIKAN</span>}{used && <span className="ml-1.5 text-[10px] font-semibold text-[#94474A]">DIPAKAI</span>}</p>
+                    <button onClick={() => { setEditing(t.code); setDraft(t.label); }} className="shrink-0 text-xs font-semibold bg-[#F1EBE5] text-[#5C5450] px-2.5 py-1.5 rounded-lg">Ganti nama</button>
+                    <button onClick={async () => { if (!(await tables.setActive(t.code, !t.active))) fail(); }} className="shrink-0 text-xs font-semibold bg-[#F1EBE5] text-[#5C5450] px-2.5 py-1.5 rounded-lg">{t.active ? 'Sembunyikan' : 'Tampilkan'}</button>
                     <button disabled={used} onClick={() => onConfirm(`Hapus meja "${t.label}"? QR-nya tidak akan berfungsi lagi.`, async () => { if (!(await tables.remove(t.code))) fail(); else onNotify('Meja dihapus'); })}
-                      className="shrink-0 text-xs font-black bg-red-50 text-red-600 px-2.5 py-1.5 rounded-lg disabled:opacity-40">Hapus</button>
+                      className="shrink-0 text-xs font-semibold bg-[#F8ECEA] text-[#94474A] px-2.5 py-1.5 rounded-lg disabled:opacity-40">Hapus</button>
                   </>
                 )}
               </div>
             );
           })}
-          {tables.ready && tables.all.length === 0 && !tables.missing && <p className="py-3 text-xs font-bold text-gray-400">Belum ada meja. Tambahkan di bawah.</p>}
+          {tables.ready && tables.all.length === 0 && !tables.missing && <p className="py-3 text-xs font-medium text-[#9A918A]">Belum ada meja. Tambahkan di bawah.</p>}
         </div>
         <div className="flex gap-2">
           <input value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); }} maxLength={24} placeholder="Nama meja baru, mis. Teras 1"
-            className="flex-1 min-w-0 border rounded-xl px-3 py-2.5 text-sm font-bold" />
-          <button onClick={add} disabled={!newName.trim()} className="shrink-0 bg-orange-600 text-white font-black text-sm px-4 rounded-xl disabled:opacity-40 active:scale-95">+ Tambah</button>
+            className="flex-1 min-w-0 border rounded-xl px-3 py-2.5 text-sm font-medium" />
+          <button onClick={add} disabled={!newName.trim()} className="shrink-0 bg-[#F0C9C4] text-[#4A2020] font-semibold text-sm px-4 rounded-xl disabled:opacity-40 active:scale-95">+ Tambah</button>
         </div>
-        <a href="/cetak-qr" className="inline-block text-xs font-black text-orange-600 underline">🖨️ Buka halaman Cetak QR</a>
+        <a href="/cetak-qr" className="inline-block text-xs font-semibold text-[#94474A] underline">🖨️ Buka halaman Cetak QR</a>
       </div>
     </details>
   );
@@ -195,68 +195,68 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
   return (
     <div className="pt-5 space-y-6">
       {!api.available && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold rounded-2xl p-4">
+        <div className="bg-[#FDF6DE] border border-[#F3E7B8] text-[#6F5410] text-sm font-medium rounded-2xl p-4">
           Fitur pesan dari HP belum aktif. Jalankan <code>supabase-pesan-sendiri.sql</code> di Supabase (SQL Editor → Run), lalu muat ulang.
         </div>
       )}
 
-      <div className="bg-white rounded-3xl border p-4 shadow-sm space-y-3">
+      <div className="bg-white rounded-3xl border p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-black">Pesan dari HP pelanggan: <span className={on ? 'text-green-600' : 'text-gray-500'}>{on ? 'AKTIF' : 'MATI'}</span></p>
-            <p className="text-xs font-bold text-gray-400">
+            <p className="font-semibold">Pesan dari HP pelanggan: <span className={on ? 'text-[#2E5E3E]' : 'text-[#766E68]'}>{on ? 'AKTIF' : 'MATI'}</span></p>
+            <p className="text-xs font-medium text-[#9A918A]">
               {api.manualOff ? 'Dimatikan manual.' : inHours ? `Otomatis aktif ${dot(api.hours.open)}–${dot(closeAt)}${api.hours.closeToday ? ' (hari ini)' : ''}.` : `Di luar jam buka (${dot(api.hours.open)}–${dot(closeAt)}), otomatis mati.`}
             </p>
           </div>
           <button onClick={() => api.setManualOff(!api.manualOff)}
-            className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.manualOff ? 'bg-green-600 text-white' : 'bg-red-50 text-red-600'}`}>
+            className={`shrink-0 font-semibold text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.manualOff ? 'bg-[#E1EEE2] text-[#2E5E3E]' : 'bg-[#F8ECEA] text-[#94474A]'}`}>
             {api.manualOff ? 'Nyalakan' : 'Matikan'}
           </button>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={() => { api.unlock(); setTimeout(api.beep, 150); }}
-            className={`text-xs font-black px-3 py-2 rounded-xl ${api.soundReady ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-800'}`}>
+            className={`text-xs font-semibold px-3 py-2 rounded-xl ${api.soundReady ? 'bg-[#F1EBE5] text-[#5C5450]' : 'bg-[#FDF6DE] text-[#6F5410]'}`}>
             {api.soundReady ? '🔔 Tes bunyi' : '🔔 Ketuk untuk mengaktifkan bunyi'}
           </button>
-          <a href="/cetak-qr" target="_blank" rel="noreferrer" className="text-xs font-black px-3 py-2 rounded-xl bg-gray-100 text-gray-600">🖨️ Cetak QR meja</a>
+          <a href="/cetak-qr" target="_blank" rel="noreferrer" className="text-xs font-semibold px-3 py-2 rounded-xl bg-[#F1EBE5] text-[#5C5450]">🖨️ Cetak QR meja</a>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+        <div className="flex items-center justify-between gap-3 border-t border-[#F0EAE3] pt-3">
           <div>
-            <p className="font-black text-sm">QR di depan kasir: <span className={api.kasirOff ? 'text-gray-500' : 'text-green-600'}>{api.kasirOff ? 'MATI' : 'AKTIF'}</span></p>
-            <p className="text-xs font-bold text-gray-400">Khusus QR &quot;Kasir&quot; (Dine In / Pick Up). QR meja tidak terpengaruh.</p>
+            <p className="font-semibold text-sm">QR di depan kasir: <span className={api.kasirOff ? 'text-[#766E68]' : 'text-[#2E5E3E]'}>{api.kasirOff ? 'MATI' : 'AKTIF'}</span></p>
+            <p className="text-xs font-medium text-[#9A918A]">Khusus QR &quot;Kasir&quot; (Dine In / Pick Up). QR meja tidak terpengaruh.</p>
           </div>
-          <button onClick={onToggleKasir} className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.kasirOff ? 'bg-green-600 text-white' : 'bg-red-50 text-red-600'}`}>{api.kasirOff ? 'Nyalakan' : 'Matikan'}</button>
+          <button onClick={onToggleKasir} className={`shrink-0 font-semibold text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.kasirOff ? 'bg-[#E1EEE2] text-[#2E5E3E]' : 'bg-[#F8ECEA] text-[#94474A]'}`}>{api.kasirOff ? 'Nyalakan' : 'Matikan'}</button>
         </div>
-        <details className="rounded-2xl bg-gray-50 border border-gray-100 p-3">
-          <summary className="text-xs font-black text-gray-600 cursor-pointer">⏰ Atur jam · sekarang {dot(api.hours.open)}–{dot(closeAt)}{api.hours.closeToday ? ' (hari ini)' : ''}</summary>
+        <details className="rounded-2xl bg-[#FBF8F5] border border-[#F0EAE3] p-3">
+          <summary className="text-xs font-semibold text-[#5C5450] cursor-pointer">⏰ Atur jam · sekarang {dot(api.hours.open)}–{dot(closeAt)}{api.hours.closeToday ? ' (hari ini)' : ''}</summary>
           <div className="mt-3 space-y-3">
             <div>
-              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Jam buka tetap</p>
+              <p className="text-[11px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Jam buka tetap</p>
               <div className="flex items-center gap-2 flex-wrap">
-                <input type="time" value={hOpen || api.hours.open} onChange={e => setHOpen(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
-                <span className="text-xs font-bold text-gray-400">sampai</span>
-                <input type="time" value={hClose || api.hours.close} onChange={e => setHClose(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
-                <button onClick={saveHours} className="bg-gray-900 text-white text-xs font-black px-3.5 py-2 rounded-xl active:scale-95">Simpan</button>
+                <input type="time" value={hOpen || api.hours.open} onChange={e => setHOpen(e.target.value)} className="bg-white border border-[#EEE7E0] rounded-xl px-2.5 py-1.5 text-sm font-semibold" />
+                <span className="text-xs font-medium text-[#9A918A]">sampai</span>
+                <input type="time" value={hClose || api.hours.close} onChange={e => setHClose(e.target.value)} className="bg-white border border-[#EEE7E0] rounded-xl px-2.5 py-1.5 text-sm font-semibold" />
+                <button onClick={saveHours} className="bg-[#3B3633] text-white text-xs font-semibold px-3.5 py-2 rounded-xl active:scale-95">Simpan</button>
               </div>
             </div>
             <div>
-              <p className="text-[11px] font-black text-gray-500 uppercase tracking-wider mb-1">Hari ini tutup lebih lambat</p>
+              <p className="text-[11px] font-semibold text-[#766E68] uppercase tracking-wider mb-1">Hari ini tutup lebih lambat</p>
               <div className="flex items-center gap-2 flex-wrap">
-                <input type="time" value={hToday || api.hours.closeToday || ''} onChange={e => setHToday(e.target.value)} className="bg-white border-2 border-gray-200 rounded-xl px-2.5 py-1.5 text-sm font-black" />
-                <button onClick={() => saveToday(false)} className="bg-orange-600 text-white text-xs font-black px-3.5 py-2 rounded-xl active:scale-95">Terapkan hari ini</button>
-                {api.hours.closeToday && <button onClick={() => saveToday(true)} className="bg-gray-100 text-gray-600 text-xs font-black px-3.5 py-2 rounded-xl">Batalkan</button>}
+                <input type="time" value={hToday || api.hours.closeToday || ''} onChange={e => setHToday(e.target.value)} className="bg-white border border-[#EEE7E0] rounded-xl px-2.5 py-1.5 text-sm font-semibold" />
+                <button onClick={() => saveToday(false)} className="bg-[#F0C9C4] text-[#4A2020] text-xs font-semibold px-3.5 py-2 rounded-xl active:scale-95">Terapkan hari ini</button>
+                {api.hours.closeToday && <button onClick={() => saveToday(true)} className="bg-[#F1EBE5] text-[#5C5450] text-xs font-semibold px-3.5 py-2 rounded-xl">Batalkan</button>}
               </div>
-              <p className="text-[11px] text-gray-400 font-medium mt-1">Besok otomatis kembali ke jam tetap.</p>
+              <p className="text-[11px] text-[#9A918A] font-normal mt-1">Besok otomatis kembali ke jam tetap.</p>
             </div>
           </div>
         </details>
-        <p className="text-[11px] text-gray-400 font-medium">Biarkan web kasir tetap terbuka di HP/laptop supaya bunyi pesanan masuk terdengar. Layar dijaga tetap menyala.</p>
+        <p className="text-[11px] text-[#9A918A] font-normal">Biarkan web kasir tetap terbuka di HP/laptop supaya bunyi pesanan masuk terdengar. Layar dijaga tetap menyala.</p>
       </div>
 
       <section>
-        <h2 className="font-black text-lg mb-3">📥 Menunggu konfirmasi {api.pending.length > 0 && <span className="text-orange-600">({api.pending.length})</span>}</h2>
+        <h2 className="font-semibold text-lg mb-3">📥 Menunggu konfirmasi {api.pending.length > 0 && <span className="text-[#94474A]">({api.pending.length})</span>}</h2>
         {api.pending.length === 0 ? (
-          <p className="text-sm font-bold text-gray-400 bg-white border border-dashed rounded-3xl py-10 text-center">Belum ada pesanan masuk.</p>
+          <p className="text-sm font-medium text-[#9A918A] bg-white border border-dashed rounded-3xl py-10 text-center">Belum ada pesanan masuk.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {api.pending.map(inc => (
@@ -269,18 +269,18 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
         )}
       </section>
 
-      <section className="bg-white rounded-3xl border p-4 shadow-sm space-y-3">
+      <section className="bg-white rounded-3xl border p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="font-black">Meja harus dibuka kasir: <span className={api.strict ? 'text-orange-600' : 'text-gray-500'}>{api.strict ? 'HIDUP' : 'MATI'}</span></p>
-            <p className="text-xs font-bold text-gray-400">{api.strict ? 'Pelanggan baru bisa memesan di meja yang sudah kamu Buka. Meja tetap terbuka walau di-Selesai-kan, sampai kamu menekan Tutup.' : 'Normal: scan QR langsung bisa memesan. Nyalakan kalau ada pesanan iseng.'}</p>
+            <p className="font-semibold">Meja harus dibuka kasir: <span className={api.strict ? 'text-[#94474A]' : 'text-[#766E68]'}>{api.strict ? 'HIDUP' : 'MATI'}</span></p>
+            <p className="text-xs font-medium text-[#9A918A]">{api.strict ? 'Pelanggan baru bisa memesan di meja yang sudah kamu Buka. Meja tetap terbuka walau di-Selesai-kan, sampai kamu menekan Tutup.' : 'Normal: scan QR langsung bisa memesan. Nyalakan kalau ada pesanan iseng.'}</p>
           </div>
-          <button onClick={onToggleStrict} className={`shrink-0 font-black text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.strict ? 'bg-gray-100 text-gray-700' : 'bg-orange-600 text-white'}`}>{api.strict ? 'Matikan' : 'Nyalakan'}</button>
+          <button onClick={onToggleStrict} className={`shrink-0 font-semibold text-sm px-4 py-2.5 rounded-2xl active:scale-95 ${api.strict ? 'bg-[#F1EBE5] text-[#5C5450]' : 'bg-[#F0C9C4] text-[#4A2020]'}`}>{api.strict ? 'Matikan' : 'Nyalakan'}</button>
         </div>
         {api.strict && (
           <div className="flex gap-2">
-            <button onClick={() => onOpenAll(true)} className="flex-1 bg-green-600 text-white font-black text-xs py-2.5 rounded-xl active:scale-95">Buka semua meja</button>
-            <button onClick={() => onOpenAll(false)} className="flex-1 bg-gray-100 text-gray-600 font-black text-xs py-2.5 rounded-xl active:scale-95">Tutup semua</button>
+            <button onClick={() => onOpenAll(true)} className="flex-1 bg-[#E1EEE2] text-[#2E5E3E] font-semibold text-xs py-2.5 rounded-xl active:scale-95">Buka semua meja</button>
+            <button onClick={() => onOpenAll(false)} className="flex-1 bg-[#F1EBE5] text-[#5C5450] font-semibold text-xs py-2.5 rounded-xl active:scale-95">Tutup semua</button>
           </div>
         )}
         {api.strict && (
@@ -290,9 +290,9 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
               const isOpen = api.opened.includes(t.label);
               return (
                 <div key={t.code} className="border rounded-2xl p-2.5 text-center">
-                  <p className="font-black text-sm">{t.label}</p>
-                  <p className={`text-[11px] font-black ${used ? 'text-red-500' : isOpen ? 'text-green-600' : 'text-gray-400'}`}>{used ? 'Dipakai' : isOpen ? 'Dibuka' : 'Tertutup'}</p>
-                  {!used && <button onClick={() => onOpenTable(t.label, !isOpen)} className={`mt-1.5 w-full text-xs font-black py-1.5 rounded-xl ${isOpen ? 'bg-gray-100 text-gray-600' : 'bg-green-600 text-white'}`}>{isOpen ? 'Tutup' : 'Buka'}</button>}
+                  <p className="font-semibold text-sm">{t.label}</p>
+                  <p className={`text-[11px] font-semibold ${used ? 'text-[#94474A]' : isOpen ? 'text-[#2E5E3E]' : 'text-[#9A918A]'}`}>{used ? 'Dipakai' : isOpen ? 'Dibuka' : 'Tertutup'}</p>
+                  {!used && <button onClick={() => onOpenTable(t.label, !isOpen)} className={`mt-1.5 w-full text-xs font-semibold py-1.5 rounded-xl ${isOpen ? 'bg-[#F1EBE5] text-[#5C5450]' : 'bg-[#E1EEE2] text-[#2E5E3E]'}`}>{isOpen ? 'Tutup' : 'Buka'}</button>}
                 </div>
               );
             })}
@@ -301,13 +301,13 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
       </section>
 
       {api.blocked.length > 0 && (
-        <details className="bg-white rounded-3xl border p-4 shadow-sm">
-          <summary className="font-black cursor-pointer">🚫 HP yang diblokir ({api.blocked.length})</summary>
-          <div className="mt-3 divide-y divide-gray-50">
+        <details className="bg-white rounded-3xl border p-4">
+          <summary className="font-semibold cursor-pointer">🚫 HP yang diblokir ({api.blocked.length})</summary>
+          <div className="mt-3 divide-y divide-[#F6F1EC]">
             {api.blocked.map(b => (
               <div key={b.client_token} className="py-2 flex items-center justify-between gap-3">
-                <p className="text-xs font-bold text-gray-600 min-w-0 truncate">{b.note || 'HP tanpa catatan'}</p>
-                <button onClick={() => onUnblock(b.client_token)} className="shrink-0 text-xs font-black bg-gray-100 text-gray-700 px-3 py-1.5 rounded-xl">Buka blokir</button>
+                <p className="text-xs font-medium text-[#5C5450] min-w-0 truncate">{b.note || 'HP tanpa catatan'}</p>
+                <button onClick={() => onUnblock(b.client_token)} className="shrink-0 text-xs font-semibold bg-[#F1EBE5] text-[#5C5450] px-3 py-1.5 rounded-xl">Buka blokir</button>
               </div>
             ))}
           </div>
@@ -317,9 +317,9 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
       <TableManager tables={tables} busyLabels={new Set(byTable.keys())} onNotify={onNotify} onConfirm={onConfirm} />
 
       <section>
-        <h2 className="font-black text-lg mb-3">🪑 Meja aktif</h2>
+        <h2 className="font-semibold text-lg mb-3">🪑 Meja aktif</h2>
         {active.length === 0 ? (
-          <p className="text-sm font-bold text-gray-400 bg-white border border-dashed rounded-3xl py-8 text-center">Tidak ada meja yang sedang dipakai lewat HP.</p>
+          <p className="text-sm font-medium text-[#9A918A] bg-white border border-dashed rounded-3xl py-8 text-center">Tidak ada meja yang sedang dipakai lewat HP.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {active.map(m => {
@@ -327,15 +327,15 @@ export default function IncomingTab({ api, tables, onConfirm, orders, onAccept, 
               const unpaid = !o || o.payment_method === 'Belum Bayar' || o.payment_method === 'DP';
               const st = !o ? '' : o.cancelled_at ? 'Dibatalkan' : o.status === 'To Do' ? '🍳 Dimasak' : o.status === 'In Progress' ? '🍳 Dimasak' : '✅ Selesai dimasak';
               return (
-                <div key={m.id} className="bg-white border rounded-2xl p-3.5 shadow-sm">
+                <div key={m.id} className="bg-white border rounded-2xl p-3.5">
                   <div className="flex items-baseline justify-between">
-                    <p className="font-black">{m.table_code}</p>
-                    <p className="text-[11px] font-bold text-gray-400">{st}</p>
+                    <p className="font-semibold">{m.table_code}</p>
+                    <p className="text-[11px] font-medium text-[#9A918A]">{st}</p>
                   </div>
-                  <p className="text-xs font-bold text-gray-500 truncate">{m.customer_name || 'tanpa nama'}</p>
-                  <p className="font-black text-lg mt-1">{o ? rp(o.total) : '—'}</p>
-                  <p className={`text-[11px] font-black ${unpaid ? 'text-red-500' : 'text-green-600'}`}>{o ? (unpaid ? (o.payment_method === 'DP' ? 'DP, belum lunas' : 'Belum bayar') : `Lunas · ${o.payment_method}`) : ''}</p>
-                  <button onClick={() => onFinish(m.table_code, unpaid)} className="mt-2.5 w-full bg-gray-900 text-white font-black text-sm py-2.5 rounded-xl active:scale-95">Selesai (kosongkan meja)</button>
+                  <p className="text-xs font-medium text-[#766E68] truncate">{m.customer_name || 'tanpa nama'}</p>
+                  <p className="font-semibold text-lg mt-1">{o ? rp(o.total) : '—'}</p>
+                  <p className={`text-[11px] font-semibold ${unpaid ? 'text-[#94474A]' : 'text-[#2E5E3E]'}`}>{o ? (unpaid ? (o.payment_method === 'DP' ? 'DP, belum lunas' : 'Belum bayar') : `Lunas · ${o.payment_method}`) : ''}</p>
+                  <button onClick={() => onFinish(m.table_code, unpaid)} className="mt-2.5 w-full bg-[#3B3633] text-white font-semibold text-sm py-2.5 rounded-xl active:scale-95">Selesai (kosongkan meja)</button>
                 </div>
               );
             })}
