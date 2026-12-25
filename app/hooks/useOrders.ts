@@ -57,8 +57,8 @@ export function useOrders() {
       const next = has ? ref.current.map(o => o.id === row.id ? { ...o, ...row } : o) : [row, ...ref.current];
       commit(has ? next : next.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')));
     }).subscribe();
-    // Jaring pengaman: sinkron penuh tiap 60 detik dan saat aplikasi dibuka lagi / internet kembali
-    const t = setInterval(fetchOrders, 60000);
+    // Jaring pengaman: sinkron penuh tiap 2 menit dan saat aplikasi dibuka lagi / internet kembali
+    const t = setInterval(() => { if (!document.hidden) fetchOrders(); }, 120000);
     const vis = () => { if (!document.hidden) fetchOrders(); };
     document.addEventListener('visibilitychange', vis);
     window.addEventListener('online', fetchOrders);

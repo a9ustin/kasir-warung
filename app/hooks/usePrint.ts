@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildCardJob, type CardKind } from '../lib/cards';
-import { printCards, printReceipt, type PrintData } from '../lib/escpos-print';
+import { getPrintDensity, printCards, printReceipt, setPrintDensity, type PrintData, type PrintDensity } from '../lib/escpos-print';
 
 const AUTO_KEY = 'autoMapsCard';
 
@@ -9,9 +9,11 @@ export function usePrint() {
   const [status, setStatus] = useState<string | null>(null);
   /** Cetak kartu ulasan Google Maps otomatis di bawah nota (untuk pembeli langsung). */
   const [autoReview, setAutoReviewState] = useState(false);
+  const [density, setDensityState] = useState<PrintDensity>(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => { setAutoReviewState(localStorage.getItem(AUTO_KEY) === '1'); }, []);
+  useEffect(() => { setAutoReviewState(localStorage.getItem(AUTO_KEY) === '1'); setDensityState(getPrintDensity()); }, []);
+  const setDensity = (v: PrintDensity) => { setPrintDensity(v); setDensityState(v); };
   const setAutoReview = (on: boolean) => {
     setAutoReviewState(on);
     localStorage.setItem(AUTO_KEY, on ? '1' : '0');
@@ -40,5 +42,5 @@ export function usePrint() {
     }
   }, [onStatus]);
 
-  return { status, print, printCard, autoReview, setAutoReview };
+  return { status, print, printCard, autoReview, setAutoReview, density, setDensity };
 }

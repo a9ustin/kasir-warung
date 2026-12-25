@@ -75,8 +75,12 @@ export function useIncoming() {
     const ch = supabase.channel('incoming-rt').on('postgres_changes', { event: '*', schema: 'public', table: 'incoming_orders' }, () => {
       clearTimeout(t); t = setTimeout(fetchRows, 300);
     }).subscribe();
-    const poll = setInterval(() => { fetchRows(); fetchSwitch(); fetchExtra(); }, 20000);
-    return () => { supabase.removeChannel(ch); clearTimeout(t); clearInterval(poll); };
+    // Realtime yang utama; polling hanya jaring pengaman (hemat Disk IO Supabase). Saat layar tidak terlihat dilewati.
+    const all = () => { fetchRows(); fetchSwitch(); fetchExtra(); };
+    const poll = setInterval(() => { if (!document.hidden) all(); }, 45000);
+    const vis = () => { if (!document.hidden) all(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { supabase.removeChannel(ch); clearTimeout(t); clearInterval(poll); document.removeEventListener('visibilitychange', vis); };
   }, [fetchRows, fetchSwitch, fetchExtra]);
 
   // ── bunyi: aktif setelah layar diketuk sekali (aturan browser) ──

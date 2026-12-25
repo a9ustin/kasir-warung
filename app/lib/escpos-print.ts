@@ -280,7 +280,31 @@ const concat = (a: Uint8Array, b?: Uint8Array) => {
   return out;
 };
 
+/**
+ * Kepekatan cetak untuk kertas yang kurang peka. 0 = bawaan printer (tidak mengirim apa-apa).
+ * Memakai ESC 7 n1 n2 n3 (titik pemanas, waktu pemanasan ×10µs, jeda): waktu pemanasan lebih lama = lebih pekat.
+ * Tidak semua printer mendukung; kalau tidak, biasanya diabaikan.
+ */
+export type PrintDensity = 0 | 1 | 2;
+const DENSITY_KEY = 'printDensity';
+const DENSITY_TIME = [80, 120, 160];
+export function getPrintDensity(): PrintDensity {
+  try { const v = Number(localStorage.getItem(DENSITY_KEY)); return (v === 1 || v === 2 ? v : 0) as PrintDensity; } catch { return 0; }
+}
+export function setPrintDensity(v: PrintDensity) { try { localStorage.setItem(DENSITY_KEY, String(v)); } catch { /* abaikan */ } }
+function withDensity(data: Uint8Array): Uint8Array {
+  const d = getPrintDensity();
+  if (d === 0) return data;
+  const cmdBytes = new Uint8Array([0x1b, 0x37, 7, DENSITY_TIME[d], 2]);
+  // taruh tepat setelah perintah INIT (ESC @) di awal, supaya tidak ikut di-reset
+  const afterInit = data.length >= 2 && data[0] === 0x1b && data[1] === 0x40 ? 2 : 0;
+  const out = new Uint8Array(data.length + cmdBytes.length);
+  out.set(data.subarray(0, afterInit)); out.set(cmdBytes, afterInit); out.set(data.subarray(afterInit), afterInit + cmdBytes.length);
+  return out;
+}
+
 async function sendBluetooth(data: Uint8Array, onStatus?: (msg: string | null) => void) {
+  data = withDensity(data);
   // percobaan ke-2 hanya kalau koneksi lama sudah basi (printer sempat mati / jauh)
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
