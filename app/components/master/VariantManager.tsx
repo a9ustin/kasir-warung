@@ -5,23 +5,64 @@ import type { MenuData } from '../../hooks/useMenuData';
 import type { ConfirmFn } from '../../hooks/useConfirm';
 import type { ToastFn } from '../../hooks/useToast';
 import type { VariantGroup, VariantOption } from '../../types';
-import ModernInput from '../ModernInput';
 import { priceDelta } from '../../lib/format';
+
+const INPUT = 'w-full bg-[#FBF8F5] border border-[#E6DFD8] focus:border-[#E3B3AD] rounded-xl px-3.5 h-11 text-sm text-[#3B3633] outline-none placeholder:text-[#B5ACA4]';
+const BTN = 'bg-[#F0C9C4] text-[#4A2020] font-medium rounded-xl px-4 h-11 text-sm active:scale-95 disabled:opacity-50';
+const GHOST = 'bg-[#F6F1EC] text-[#5C5450] font-medium rounded-xl px-4 h-11 text-sm active:scale-95';
+
+function Chip({ children, tone }: { children: React.ReactNode; tone: 'rose' | 'gray' | 'blue' | 'green' }) {
+  const c = { rose: 'bg-[#F6E6E3] text-[#6E3436]', gray: 'bg-[#EFE9E3] text-[#5C5450]', blue: 'bg-[#E0EAF5] text-[#33567D]', green: 'bg-[#E1EEE2] text-[#2E5E3E]' }[tone];
+  return <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${c}`}>{children}</span>;
+}
+
+function Switch({ on, onChange, label, sub }: { on: boolean; onChange: () => void; label: string; sub: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={onChange} className="w-full flex items-center justify-between gap-4 py-3 text-left border-t border-[#F0EAE3]">
+      <span><span className="block text-sm font-medium text-[#3B3633]">{label}</span><span className="block text-xs text-[#766E68] mt-0.5">{sub}</span></span>
+      <span className={`relative shrink-0 w-[42px] h-6 rounded-full transition ${on ? 'bg-[#F0C9C4]' : 'bg-[#E6DFD8]'}`}>
+        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${on ? 'left-[20px]' : 'left-0.5'}`} />
+      </span>
+    </button>
+  );
+}
 
 export default function VariantManager({ data, toast, confirm }: { data: MenuData; toast: ToastFn; confirm: ConfirmFn }) {
   const { menuList, variantGroups, setVariantGroups, variantOptions, setVariantOptions, menuVariantGroups, setMenuVariantGroups } = data;
+  const [showNew, setShowNew] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupRequired, setNewGroupRequired] = useState(false);
   const [newGroupMulti, setNewGroupMulti] = useState(false);
-  const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
   const [newOptName, setNewOptName] = useState('');
   const [newOptPrice, setNewOptPrice] = useState('');
+  const [editOpt, setEditOpt] = useState<string | null>(null);
+  const [optName, setOptName] = useState('');
+  const [optPrice, setOptPrice] = useState('');
+
+  const open = (g: VariantGroup | null) => {
+    setOpenId(g ? g.id : null); setNameDraft(g?.name ?? ''); setEditOpt(null); setNewOptName(''); setNewOptPrice('');
+  };
 
   const addGroup = async () => {
-    if (!newGroupName) return toast('Isi nama grup!');
-    const { data: rows, error } = await supabase.from('variant_groups').insert([{ name: newGroupName, is_required: newGroupRequired, ...(newGroupMulti ? { is_multi: true } : {}) }]).select();
-    if (!error && rows) { setVariantGroups([...variantGroups, rows[0]]); setNewGroupName(''); setNewGroupRequired(false); setNewGroupMulti(false); toast('Grup ditambah! ✅'); }
-    else if (error) toast(newGroupMulti ? 'Gagal. Sudah jalankan SQL pesan sendiri terbaru?' : 'Gagal menambah grup.');
+    const name = newGroupName.trim();
+    if (!name) return toast('Isi nama grup!');
+    const { data: rows, error } = await supabase.from('variant_groups').insert([{ name, is_required: newGroupRequired, ...(newGroupMulti ? { is_multi: true } : {}) }]).select();
+    if (!error && rows) {
+      setVariantGroups([...variantGroups, rows[0]]); setNewGroupName(''); setNewGroupRequired(false); setNewGroupMulti(false); setShowNew(false);
+      open(rows[0]); toast('Grup ditambah! ✅');
+    } else if (error) toast(newGroupMulti ? 'Gagal. Sudah jalankan SQL pesan sendiri terbaru?' : 'Gagal menambah grup.');
+  };
+
+  const renameGroup = async (g: VariantGroup) => {
+    const name = nameDraft.trim();
+    if (!name) return toast('Nama grup tidak boleh kosong');
+    if (name === g.name) return toast('Nama belum berubah');
+    const { error } = await supabase.from('variant_groups').update({ name }).eq('id', g.id);
+    if (error) return toast('Gagal mengganti nama.');
+    setVariantGroups(prev => prev.map(x => x.id === g.id ? { ...x, name } : x));
+    toast('Nama diganti ✅');
   };
 
   const toggleRequired = async (group: VariantGroup) => {
@@ -44,10 +85,10 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
     setVariantGroups(variantGroups.filter(g => g.id !== id));
     setVariantOptions(variantOptions.filter(o => o.group_id !== id));
     setMenuVariantGroups(menuVariantGroups.filter(mvg => mvg.group_id !== id));
+    setOpenId(null);
     toast('Dihapus! 🗑️');
   });
 
-  /** Tandai satu opsi (misal topping) habis / ada lagi. */
   const toggleOptionStock = async (opt: VariantOption) => {
     const sold = !opt.is_sold_out;
     const { error } = await supabase.from('variant_options').update({ is_sold_out: sold }).eq('id', opt.id);
@@ -56,9 +97,21 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
     toast(sold ? `${opt.option_name} ditandai HABIS` : `${opt.option_name} ada lagi ✅`);
   };
 
+  const startEditOpt = (o: VariantOption) => { setEditOpt(o.id); setOptName(o.option_name); setOptPrice(String(o.price_add)); };
+  const saveOpt = async (o: VariantOption) => {
+    const name = optName.trim();
+    if (!name) return toast('Nama pilihan tidak boleh kosong');
+    const price_add = parseInt(optPrice) || 0;
+    const { error } = await supabase.from('variant_options').update({ option_name: name, price_add }).eq('id', o.id);
+    if (error) return toast('Gagal menyimpan.');
+    setVariantOptions(prev => prev.map(x => x.id === o.id ? { ...x, option_name: name, price_add } : x));
+    setEditOpt(null); toast('Pilihan disimpan ✅');
+  };
+
   const addOption = async (groupId: string) => {
-    if (!newOptName) return toast('Isi nama opsi!');
-    const { data: rows, error } = await supabase.from('variant_options').insert([{ group_id: groupId, option_name: newOptName, price_add: parseInt(newOptPrice) || 0 }]).select();
+    const name = newOptName.trim();
+    if (!name) return toast('Isi nama opsi!');
+    const { data: rows, error } = await supabase.from('variant_options').insert([{ group_id: groupId, option_name: name, price_add: parseInt(newOptPrice) || 0 }]).select();
     if (!error && rows) { setVariantOptions([...variantOptions, rows[0]]); setNewOptName(''); setNewOptPrice(''); toast('Opsi ditambah!'); }
   };
 
@@ -67,96 +120,105 @@ export default function VariantManager({ data, toast, confirm }: { data: MenuDat
     setVariantOptions(variantOptions.filter(o => o.id !== id)); toast('Dihapus!');
   };
 
+  const pencil = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#766E68" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>;
+  const trash = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94474A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>;
+  const icon = 'w-9 h-9 shrink-0 rounded-xl flex items-center justify-center active:scale-95';
+
   return (
-    <div className="space-y-5">
-      <div className="bg-white p-5 rounded-3xl border shadow-sm">
-        <h3 className="font-black text-lg mb-1">Tambah Grup Varian Baru</h3>
-        <p className="text-xs text-gray-500 mb-3">Contoh: &quot;Level Gula&quot;, &quot;Pilihan Es&quot;, &quot;Pilihan Sambal&quot;</p>
-        <div className="flex gap-3 flex-wrap">
-          <ModernInput placeholder="Nama Grup" value={newGroupName} onChange={e => setNewGroupName(e.target.value)} className="text-sm flex-1 min-w-[200px]" />
-          <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4">
-            <input type="checkbox" id="req-new" checked={newGroupRequired} onChange={e => setNewGroupRequired(e.target.checked)} className="w-4 h-4" />
-            <label htmlFor="req-new" className="text-sm font-bold text-gray-600 cursor-pointer whitespace-nowrap">Wajib dipilih</label>
-          </div>
-          <div className="flex items-center gap-2 bg-gray-50 border-2 border-gray-200 rounded-2xl px-4">
-            <input type="checkbox" id="multi-new" checked={newGroupMulti} onChange={e => setNewGroupMulti(e.target.checked)} className="w-4 h-4" />
-            <label htmlFor="multi-new" className="text-sm font-bold text-gray-600 cursor-pointer whitespace-nowrap">Boleh pilih lebih dari 1</label>
-          </div>
-          <button onClick={addGroup} className="bg-orange-600 text-white font-black rounded-2xl px-6 py-3 text-sm shadow-md hover:bg-orange-700 active:scale-95">Buat Grup ✅</button>
-        </div>
+    <div className="space-y-4 text-[#3B3633]">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-[#766E68]">{variantGroups.length} grup varian</p>
+        <button onClick={() => setShowNew(v => !v)} className={BTN}>{showNew ? 'Tutup' : '+ Grup baru'}</button>
       </div>
 
+      {showNew && (
+        <div className="bg-white rounded-3xl border border-[#E6DFD8] p-5 space-y-1">
+          <p className="text-xs text-[#766E68] mb-2">Contoh: Level Gula, Pilihan Es, Pilihan Sambal</p>
+          <input value={newGroupName} onChange={e => setNewGroupName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addGroup()} placeholder="Nama grup" className={INPUT} />
+          <div className="pt-2">
+            <Switch on={newGroupRequired} onChange={() => setNewGroupRequired(v => !v)} label="Wajib dipilih" sub="Pelanggan harus memilih sebelum memesan" />
+            <Switch on={newGroupMulti} onChange={() => setNewGroupMulti(v => !v)} label="Boleh pilih lebih dari 1" sub="Mati = pilih 1 saja (tombol bulat)" />
+          </div>
+          <button onClick={addGroup} className={`${BTN} w-full mt-3`}>Buat grup</button>
+        </div>
+      )}
+
       {variantGroups.length === 0 && (
-        <div className="bg-white p-10 rounded-3xl border shadow-sm text-center text-gray-400">
-          <p className="text-4xl mb-3">🎛</p><p className="font-bold">Belum ada grup varian</p>
+        <div className="bg-white p-10 rounded-3xl border border-[#F0EAE3] text-center text-[#9A918A]">
+          <p className="text-4xl mb-3">🎛</p><p className="font-medium">Belum ada grup varian</p>
         </div>
       )}
 
       {variantGroups.map(g => {
         const opts = variantOptions.filter(o => o.group_id === g.id);
-        const linkedMenuCount = menuVariantGroups.filter(mvg => mvg.group_id === g.id).length;
-        const isExpanded = expandedGroupId === g.id;
+        const linked = menuVariantGroups.filter(mvg => mvg.group_id === g.id);
+        const isOpen = openId === g.id;
         return (
-          <div key={g.id} className="bg-white rounded-3xl border shadow-sm overflow-hidden">
-            <div className="p-5 flex justify-between items-start cursor-pointer hover:bg-gray-50" onClick={() => setExpandedGroupId(isExpanded ? null : g.id)}>
-              <div>
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <h3 className="font-black text-lg">{g.name}</h3>
-                  <button onClick={e => { e.stopPropagation(); toggleRequired(g); }}
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all ${g.is_required ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
-                    {g.is_required ? '🔴 Wajib (klik jadi opsional)' : '⚪ Opsional (klik jadi wajib)'}
-                  </button>
-                  <button onClick={e => { e.stopPropagation(); toggleMulti(g); }}
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-all ${g.is_multi ? 'bg-blue-100 text-blue-600 hover:bg-blue-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
-                    {g.is_multi ? '☑️ Boleh pilih >1 (klik jadi pilih 1)' : '🔘 Pilih 1 saja (klik jadi boleh >1)'}
-                  </button>
+          <div key={g.id} className={`bg-white rounded-3xl border ${isOpen ? 'border-[#E6DFD8]' : 'border-[#F0EAE3]'}`}>
+            <div className="p-4 sm:p-5 flex items-center gap-3 cursor-pointer" onClick={() => open(isOpen ? null : g)}>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-semibold text-base">{g.name}</h3>
+                  {g.is_required ? <Chip tone="rose">Wajib</Chip> : <Chip tone="gray">Opsional</Chip>}
+                  {g.is_multi ? <Chip tone="blue">Pilih banyak</Chip> : <Chip tone="green">Pilih 1</Chip>}
                 </div>
-                <p className="text-xs text-gray-500">
-                  {opts.length > 0 ? opts.map(o => o.option_name).join(', ') : 'Belum ada opsi'} · <span className="text-blue-500 font-bold">{linkedMenuCount} menu terhubung</span>
-                </p>
+                <p className="text-xs text-[#766E68] mt-1.5 truncate">{opts.length ? opts.map(o => o.option_name).join(', ') : 'Belum ada pilihan'} · {linked.length} menu terhubung</p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-gray-400">{isExpanded ? '▲' : '▼'}</span>
-                <button onClick={e => { e.stopPropagation(); deleteGroup(g.id); }} className="bg-red-100 text-red-600 px-3 py-1.5 rounded-xl text-xs font-black hover:bg-red-200">🗑️</button>
-              </div>
+              <button aria-label="Edit grup" onClick={e => { e.stopPropagation(); open(isOpen ? null : g); }} className={`${icon} bg-[#F6F1EC]`}>{pencil}</button>
+              <button aria-label="Hapus grup" onClick={e => { e.stopPropagation(); deleteGroup(g.id); }} className={`${icon} bg-[#F8ECEA]`}>{trash}</button>
             </div>
-            {isExpanded && (
-              <div className="border-t border-gray-100 p-5">
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {opts.map(opt => (
-                    <div key={opt.id} className={`flex items-center gap-2 border rounded-xl px-3 py-2 ${opt.is_sold_out ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'}`}>
-                      <span className={`font-semibold text-sm ${opt.is_sold_out ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{opt.option_name}</span>
-                      <span className={`font-bold text-xs ${opt.price_add > 0 ? 'text-orange-600' : opt.price_add < 0 ? 'text-green-600' : 'text-gray-400'}`}>{priceDelta(opt.price_add)}</span>
-                      <button onClick={() => toggleOptionStock(opt)} className={`text-[10px] font-black px-2 py-1 rounded-full ${opt.is_sold_out ? 'bg-red-500 text-white' : 'bg-green-100 text-green-700'}`}>{opt.is_sold_out ? 'HABIS' : 'Ada'}</button>
-                      <button onClick={() => deleteOption(opt.id)} className="text-red-400 hover:text-red-600 font-black ml-1">×</button>
+
+            {isOpen && (
+              <div className="border-t border-[#F0EAE3] p-4 sm:p-5 grid gap-6 md:grid-cols-[320px_1fr]">
+                <div>
+                  <label className="text-xs text-[#766E68]">Nama grup</label>
+                  <div className="flex gap-2 mt-1.5">
+                    <input value={nameDraft} onChange={e => setNameDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && renameGroup(g)} className={INPUT} />
+                    <button onClick={() => renameGroup(g)} className={`${BTN} shrink-0`}>Simpan</button>
+                  </div>
+                  <div className="mt-4">
+                    <Switch on={!!g.is_required} onChange={() => toggleRequired(g)} label="Wajib dipilih" sub="Pelanggan harus memilih sebelum memesan" />
+                    <Switch on={!!g.is_multi} onChange={() => toggleMulti(g)} label="Boleh pilih lebih dari 1" sub="Mati = pilih 1 saja (tombol bulat)" />
+                  </div>
+                  {linked.length > 0 && (
+                    <div className="border-t border-[#F0EAE3] pt-3">
+                      <p className="text-xs text-[#766E68] mb-2">Dipakai di {linked.length} menu</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {linked.map(mvg => { const m = menuList.find(x => x.id === mvg.menu_id); return m ? <span key={mvg.id} className="text-xs bg-[#E0EAF5] text-[#33567D] px-2.5 py-1 rounded-full">{m.name}</span> : null; })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold">Pilihan</p>
+                    <p className="text-xs text-[#766E68]">Pensil = ganti nama / harga</p>
+                  </div>
+                  {opts.length === 0 && <p className="text-xs text-[#9A918A] italic">Belum ada pilihan.</p>}
+                  {opts.map(o => editOpt === o.id ? (
+                    <div key={o.id} className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-[#F0C9C4] bg-[#FFFDFC]">
+                      <input value={optName} onChange={e => setOptName(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveOpt(o)} className={`${INPUT} flex-1 min-w-[140px]`} />
+                      <input type="number" value={optPrice} onChange={e => setOptPrice(e.target.value)} placeholder="+Harga" className={`${INPUT} !w-28`} />
+                      <button onClick={() => saveOpt(o)} className={BTN}>Simpan</button>
+                      <button onClick={() => setEditOpt(null)} className="text-sm text-[#766E68] px-2 h-11">Batal</button>
+                    </div>
+                  ) : (
+                    <div key={o.id} className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-[#F0EAE3] bg-white">
+                      <span className={`flex-1 min-w-0 text-sm font-medium truncate ${o.is_sold_out ? 'line-through text-[#9A918A]' : ''}`}>{o.option_name}</span>
+                      <span className="text-xs text-[#766E68] whitespace-nowrap">{priceDelta(o.price_add)}</span>
+                      <button onClick={() => toggleOptionStock(o)} className={`text-xs font-medium w-14 py-1 rounded-full ${o.is_sold_out ? 'bg-[#EFE9E3] text-[#5C5450]' : 'bg-[#E1EEE2] text-[#2E5E3E]'}`}>{o.is_sold_out ? 'Habis' : 'Ada'}</button>
+                      <button aria-label="Ganti nama pilihan" onClick={() => startEditOpt(o)} className={`${icon} bg-[#F6F1EC]`}>{pencil}</button>
+                      <button aria-label="Hapus pilihan" onClick={() => deleteOption(o.id)} className={`${icon} bg-[#F8ECEA]`}>{trash}</button>
                     </div>
                   ))}
-                  {opts.length === 0 && <p className="text-xs text-gray-400 italic">Belum ada opsi.</p>}
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <input placeholder="Tambah pilihan baru" value={newOptName} onChange={e => setNewOptName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addOption(g.id)} className={`${INPUT} flex-1 min-w-[150px]`} />
+                    <input type="number" placeholder="+Harga" value={newOptPrice} onChange={e => setNewOptPrice(e.target.value)} className={`${INPUT} !w-28`} />
+                    <button onClick={() => addOption(g.id)} className={GHOST}>Tambah</button>
+                  </div>
+                  <div className="pt-3"><button onClick={() => deleteGroup(g.id)} className="text-sm text-[#94474A] font-medium">Hapus grup ini</button></div>
                 </div>
-                <div className="flex gap-2 flex-wrap items-end bg-gray-50 p-4 rounded-2xl">
-                  <div className="flex-1 min-w-[150px]">
-                    <p className="text-[10px] font-bold text-gray-500 mb-1 uppercase">Nama Opsi</p>
-                    <input placeholder="misal: Manis, Tawar..." value={newOptName} onChange={e => setNewOptName(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && addOption(g.id)}
-                      className="w-full border-2 border-gray-200 rounded-xl p-2.5 text-sm font-bold outline-none focus:border-orange-400" />
-                  </div>
-                  <div className="w-28">
-                    <p className="text-[10px] font-bold text-gray-500 mb-1 uppercase">+Harga (Rp)</p>
-                    <input type="number" placeholder="0" value={newOptPrice} onChange={e => setNewOptPrice(e.target.value)} className="w-full border-2 border-gray-200 rounded-xl p-2.5 text-sm font-bold outline-none focus:border-orange-400" />
-                  </div>
-                  <button onClick={() => addOption(g.id)} className="bg-orange-600 text-white font-black px-5 py-2.5 rounded-xl text-sm hover:bg-orange-700">+ Tambah Opsi</button>
-                </div>
-                {linkedMenuCount > 0 && (
-                  <div className="mt-4 pt-4 border-t border-gray-100">
-                    <p className="text-xs font-black text-gray-500 uppercase tracking-wider mb-2">Menu yang pakai varian ini:</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {menuVariantGroups.filter(mvg => mvg.group_id === g.id).map(mvg => {
-                        const menu = menuList.find(m => m.id === mvg.menu_id);
-                        return menu ? <span key={mvg.id} className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full font-semibold border border-blue-100">{menu.name}</span> : null;
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>

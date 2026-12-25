@@ -47,23 +47,23 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <div className="relative">
-          <div className="w-full aspect-[4/3] bg-orange-50 flex items-center justify-center text-6xl overflow-hidden sm:rounded-t-3xl">
+          <div className="w-full aspect-[4/3] bg-[#F6E6E3] flex items-center justify-center text-6xl overflow-hidden sm:rounded-t-3xl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {item.image_url ? <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" /> : '🍽️'}
           </div>
-          <button onClick={onClose} aria-label="Tutup" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-gray-600 text-xl font-black shadow">×</button>
+          <button onClick={onClose} aria-label="Tutup" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 text-[#5C5450] text-xl font-semibold shadow">×</button>
         </div>
         <div className="p-5">
           <div className="flex items-start justify-between gap-3">
-            <h3 className="font-black text-xl leading-snug">{item.name}</h3>
-            <p className="font-black text-lg text-orange-600 whitespace-nowrap">{rp(item.price)}</p>
+            <h3 className="font-semibold text-xl leading-snug">{item.name}</h3>
+            <p className="font-semibold text-lg text-[#94474A] whitespace-nowrap">{rp(item.price)}</p>
           </div>
-          {sold && <p className="mt-2 inline-block text-xs font-black bg-red-500 text-white px-3 py-1 rounded-full">Sedang habis</p>}
-          {item.description && <p className="text-sm text-gray-600 font-medium mt-2 leading-relaxed">{item.description}</p>}
+          {sold && <p className="mt-2 inline-block text-xs font-semibold bg-[#EFE9E3] text-[#5C5450] px-3 py-1 rounded-full">Sedang habis</p>}
+          {item.description && <p className="text-sm text-[#5C5450] font-normal mt-2 leading-relaxed">{item.description}</p>}
 
           {variants.map(({ group, opts }) => (
             <div key={group.id} className="mt-4">
-              <p className="text-[11px] font-black text-gray-400 uppercase tracking-wider mb-1.5">
+              <p className="text-[11px] font-semibold text-[#9A918A] uppercase tracking-wider mb-1.5">
                 {group.name}{group.is_required ? ' · wajib pilih' : ' · boleh dikosongkan'}{group.is_multi ? ' · boleh lebih dari 1' : ''}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -71,9 +71,9 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
                   const on = !!picks[group.id]?.some(x => x.id === o.id);
                   return (
                     <button key={o.id} type="button" disabled={!canOrder || sold || !!o.is_sold_out} onClick={() => toggle(group, o)} role={group.is_multi ? 'checkbox' : 'radio'} aria-checked={on}
-                      className={`text-xs font-bold border-2 rounded-xl px-3 py-2 transition ${o.is_sold_out ? 'bg-gray-100 border-gray-100 text-gray-400 line-through' : on ? 'bg-orange-600 border-orange-600 text-white' : 'bg-gray-50 border-gray-200 text-gray-800'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
+                      className={`text-xs font-medium border-2 rounded-xl px-3 py-2 transition ${o.is_sold_out ? 'bg-[#F1EBE5] border-[#F0EAE3] text-[#9A918A] line-through' : on ? 'bg-[#F0C9C4] border-[#F0C9C4] text-[#4A2020]' : 'bg-[#FBF8F5] border-[#EEE7E0] text-[#3B3633]'} ${!canOrder ? 'cursor-default' : 'active:scale-95'}`}>
                       {o.option_name}{' '}
-                      {o.is_sold_out ? <span className="no-underline text-[10px] font-black text-red-500 inline-block" style={{ textDecoration: 'none' }}>habis</span> : o.price_add !== 0 && <span className={on ? 'text-orange-100' : o.price_add > 0 ? 'text-orange-600' : 'text-green-600'}>{priceDelta(o.price_add)}</span>}
+                      {o.is_sold_out ? <span className="no-underline text-[10px] font-semibold text-[#94474A] inline-block" style={{ textDecoration: 'none' }}>habis</span> : o.price_add !== 0 && <span className={on ? 'text-[#6E3436]' : o.price_add > 0 ? 'text-[#94474A]' : 'text-[#2E5E3E]'}>{priceDelta(o.price_add)}</span>}
                     </button>
                   );
                 })}
@@ -84,29 +84,29 @@ export default function ItemSheet({ item, variants, canOrder, forcePickup, hint,
           {canOrder && !sold ? (
             <>
               {!forcePickup && (
-                <div className="mt-4 grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
+                <div className="mt-4 grid grid-cols-2 gap-2 bg-[#F1EBE5] p-1 rounded-2xl">
                   {[['Makan di sini', false], ['Bungkus', true]].map(([label, v]) => (
                     <button key={String(label)} type="button" onClick={() => setTakeaway(v as boolean)}
-                      className={`py-2 rounded-xl text-xs font-black ${takeaway === v ? 'bg-white shadow text-orange-600' : 'text-gray-500'}`}>{label as string}</button>
+                      className={`py-2 rounded-xl text-xs font-semibold ${takeaway === v ? 'bg-white shadow text-[#94474A]' : 'text-[#766E68]'}`}>{label as string}</button>
                   ))}
                 </div>
               )}
               <input value={note} onChange={e => setNote(e.target.value)} maxLength={100} placeholder="Catatan (misal: tanpa bawang)"
-                className="mt-3 w-full bg-gray-50 border-2 border-gray-200 focus:border-orange-500 rounded-2xl px-3.5 py-2.5 text-sm font-bold text-gray-900 outline-none placeholder:text-gray-400" />
+                className="mt-3 w-full bg-[#FBF8F5] border-2 border-[#EEE7E0] focus:border-[#E3B3AD] rounded-2xl px-3.5 py-2.5 text-sm font-medium text-[#3B3633] outline-none placeholder:text-[#9A918A]" />
               <div className="mt-4 flex items-center gap-3">
-                <div className="flex items-center bg-gray-100 rounded-2xl">
-                  <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-11 text-xl font-black text-gray-700">−</button>
-                  <span className="w-8 text-center font-black">{qty}</span>
-                  <button type="button" onClick={() => setQty(q => Math.min(20, q + 1))} className="w-10 h-11 text-xl font-black text-gray-700">+</button>
+                <div className="flex items-center bg-[#F1EBE5] rounded-2xl">
+                  <button type="button" onClick={() => setQty(q => Math.max(1, q - 1))} className="w-10 h-11 text-xl font-semibold text-[#5C5450]">−</button>
+                  <span className="w-8 text-center font-semibold">{qty}</span>
+                  <button type="button" onClick={() => setQty(q => Math.min(20, q + 1))} className="w-10 h-11 text-xl font-semibold text-[#5C5450]">+</button>
                 </div>
                 <button type="button" onClick={add} disabled={missing.length > 0}
-                  className="flex-1 bg-orange-600 disabled:bg-gray-300 text-white font-black py-3 rounded-2xl active:scale-95">
+                  className="flex-1 bg-[#F0C9C4] disabled:bg-[#EFE9E3] disabled:text-[#9A918A] text-[#4A2020] font-semibold py-3 rounded-2xl active:scale-95">
                   {missing.length ? `Pilih ${missing[0]} dulu` : `Tambah · ${rp(unit * qty)}`}
                 </button>
               </div>
             </>
           ) : (
-            hint && !sold && <p className="mt-5 text-xs font-bold text-gray-500 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-center">{hint}</p>
+            hint && !sold && <p className="mt-5 text-xs font-medium text-[#766E68] bg-[#FBF8F5] border border-[#EEE7E0] rounded-2xl px-4 py-3 text-center">{hint}</p>
           )}
         </div>
       </div>

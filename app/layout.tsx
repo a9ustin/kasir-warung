@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Nunito } from "next/font/google";
 import "./globals.css";
 import PwaRegister from "./components/PwaRegister";
 
@@ -13,11 +13,17 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const nunito = Nunito({
+  variable: "--font-nunito",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
 export const metadata: Metadata = {
   title: "Kasir Kedai Bu Sabar",
   description: "Aplikasi Kasir Kedai Bu Sabar",
-  applicationName: "Kasir Kedai Bu Sabar",
-  appleWebApp: { capable: true, title: "Kasir Kedai Bu Sabar", statusBarStyle: "default" },
+  applicationName: "Kasir KBS",
+  appleWebApp: { capable: true, title: "Kasir KBS", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
@@ -38,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${nunito.variable} antialiased`}
       >
         <PwaRegister />
         {children}

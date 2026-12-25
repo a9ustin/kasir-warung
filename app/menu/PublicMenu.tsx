@@ -25,7 +25,7 @@ const slug = (s: string) => 'cat-' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
 function Thumb({ item, size }: { item: MenuItem; size: number }) {
   return (
-    <div className="shrink-0 rounded-2xl bg-orange-50 border border-orange-100 overflow-hidden flex items-center justify-center text-2xl" style={{ width: size, height: size }}>
+    <div className="shrink-0 rounded-2xl bg-[#F6E6E3] border border-[#F0EAE3] overflow-hidden flex items-center justify-center text-2xl" style={{ width: size, height: size }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {item.image_url ? <img src={item.image_url} alt={item.name} loading="lazy" className="w-full h-full object-cover" /> : '🍽️'}
     </div>
@@ -84,7 +84,7 @@ export default function PublicMenu() {
       if (alive && r && (r.phase === 'done' || r.phase === 'gone')) finishActiveRef.current();
     });
     check();
-    const t = setInterval(check, 30000);
+    const t = setInterval(() => { if (!document.hidden) check(); }, 60000);
     const vis = () => { if (!document.hidden) check(); };
     document.addEventListener('visibilitychange', vis);
     return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
@@ -96,7 +96,7 @@ export default function PublicMenu() {
     const load = () => (table ? fetchTableState(table.label) : fetchSoState()).then(r => { if (alive) setSo(r); });
     reloadSo.current = load;
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60000);
     const vis = () => { if (!document.hidden) load(); };
     document.addEventListener('visibilitychange', vis);
     return () => { alive = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); };
@@ -191,16 +191,16 @@ export default function PublicMenu() {
       .sort((a, b) => Number(!!b.group.is_required) - Number(!!a.group.is_required)); // wajib dulu, opsional (ekstra) di bawah; urutan lain tetap
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-gray-900 pb-28">
-      <header className="bg-white border-b border-gray-100 px-4 pt-6 pb-4">
+    <div className="min-h-screen bg-[#FBF8F5] text-[#3B3633] pb-28" style={{ fontFamily: "var(--font-nunito), system-ui, sans-serif" }}>
+      <header className="bg-white border-b border-[#F0EAE3] px-4 pt-6 pb-4">
         <div className="max-w-2xl mx-auto flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-192.png" alt="" width={60} height={60} className="rounded-2xl shrink-0" />
           <div className="min-w-0">
-            <h1 className="font-black text-xl tracking-tight">{SHOP.name}</h1>
-            <p className="text-xs text-gray-500 font-medium">{SHOP.addressLines.join(', ')}</p>
+            <h1 className="font-semibold text-xl tracking-tight">{SHOP.name}</h1>
+            <p className="text-xs text-[#766E68] font-normal">{SHOP.addressLines.join(', ')}</p>
             {(minutes !== null || so) && (
-              <p className={`inline-block mt-1.5 text-[11px] font-black px-2.5 py-0.5 rounded-full ${open ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
+              <p className={`inline-block mt-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${open ? 'bg-[#E1EEE2] text-[#2E5E3E]' : 'bg-[#F1EBE5] text-[#766E68]'}`}>
                 {open ? `Buka · sampai ${closeT}` : `Tutup · buka ${openT}–${closeT}`}
               </p>
             )}
@@ -209,30 +209,30 @@ export default function PublicMenu() {
       </header>
 
       {table ? (
-        <div className={`px-4 py-2.5 text-center text-xs font-black ${canOrder ? 'bg-orange-600 text-white' : 'bg-gray-800 text-white'}`}>
+        <div className={`px-4 py-2.5 text-center text-xs font-semibold ${canOrder ? 'bg-[#F0C9C4] text-[#4A2020]' : 'bg-[#EFE9E3] text-[#5C5450]'}`}>
           {so === null ? `${isKasirTable ? 'Pesan di kasir' : `Meja ${table.label}`}...`
             : canOrder ? (isKasirTable ? '🛒 Pesan di kasir: pilih menu lalu kirim' : `🍽️ ${table.label} · pilih menu lalu kirim pesanan`)
             : blockMsg}
         </div>
       ) : (
-        <p className="px-4 py-2 text-center text-[11px] font-bold text-gray-500 bg-gray-100">
+        <p className="px-4 py-2 text-center text-[11px] font-medium text-[#766E68] bg-[#F1EBE5]">
           {badTable ? 'Meja ini tidak dikenal atau sedang tidak dipakai. Kamu tetap bisa melihat menu. Untuk memesan, scan QR di meja lain atau tanya kasir ya 🙏' : 'Mau pesan lewat HP? Scan QR yang ada di meja atau di kasir ya.'}
         </p>
       )}
       {active && !statusOpen && (
-        <button onClick={() => setStatusOpen(true)} className="w-full px-4 py-2.5 text-center text-xs font-black bg-green-600 text-white">
+        <button onClick={() => setStatusOpen(true)} className="w-full px-4 py-2.5 text-center text-xs font-semibold bg-[#E1EEE2] text-[#2E5E3E]">
           🔔 Lihat status pesananmu ({active.table})
         </button>
       )}
 
-      <div className="sticky top-0 z-20 bg-[#FAF9F6]/95 backdrop-blur border-b border-gray-100 px-4 py-3">
+      <div className="sticky top-0 z-20 bg-[#FBF8F5]/95 backdrop-blur border-b border-[#F0EAE3] px-4 py-3">
         <div className="max-w-2xl mx-auto">
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="🔍 Cari menu..."
-            className="w-full bg-white border-2 border-gray-200 focus:border-orange-500 rounded-2xl px-4 py-2.5 text-sm font-bold text-gray-900 outline-none placeholder:text-gray-400" />
+            className="w-full bg-white border-2 border-[#EEE7E0] focus:border-[#E3B3AD] rounded-2xl px-4 py-2.5 text-sm font-medium text-[#3B3633] outline-none placeholder:text-[#9A918A]" />
           {sections.length > 1 && (
             <div className="flex gap-2 overflow-x-auto pt-2.5 hide-scrollbar">
               {sections.map(s => (
-                <a key={s.cat} href={`#${slug(s.cat)}`} className="px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap bg-white border-2 border-gray-200 text-gray-600">{s.cat}</a>
+                <a key={s.cat} href={`#${slug(s.cat)}`} className="px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap bg-white border-2 border-[#EEE7E0] text-[#5C5450]">{s.cat}</a>
               ))}
             </div>
           )}
@@ -240,27 +240,27 @@ export default function PublicMenu() {
       </div>
 
       <main className="max-w-2xl mx-auto px-4">
-        {state === 'loading' && <p className="text-center text-sm font-bold text-gray-400 py-16">Memuat menu...</p>}
-        {state === 'error' && <p className="text-center text-sm font-bold text-red-500 py-16">Menu belum bisa dimuat. Coba muat ulang halaman.</p>}
-        {state === 'ok' && sections.length === 0 && <p className="text-center text-sm font-bold text-gray-400 py-16">Menu tidak ditemukan.</p>}
+        {state === 'loading' && <p className="text-center text-sm font-medium text-[#9A918A] py-16">Memuat menu...</p>}
+        {state === 'error' && <p className="text-center text-sm font-medium text-[#94474A] py-16">Menu belum bisa dimuat. Coba muat ulang halaman.</p>}
+        {state === 'ok' && sections.length === 0 && <p className="text-center text-sm font-medium text-[#9A918A] py-16">Menu tidak ditemukan.</p>}
 
         {sections.map(s => (
           <section key={s.cat} id={slug(s.cat)} className="pt-6 scroll-mt-32">
-            <h2 className="font-black text-lg mb-3">{s.cat}</h2>
+            <h2 className="font-semibold text-lg mb-3">{s.cat}</h2>
             <div className="space-y-2.5">
               {s.items.map(m => {
                 const sold = !!m.is_sold_out;
                 const hasVariants = variantsOf(m).length > 0;
                 return (
-                  <button key={m.id} onClick={() => setSelected(m)} className={`w-full text-left bg-white rounded-2xl border border-gray-100 p-3 flex gap-3.5 shadow-sm active:scale-[0.99] transition ${sold ? 'opacity-55' : ''}`}>
+                  <button key={m.id} onClick={() => setSelected(m)} className={`w-full text-left bg-white rounded-2xl border border-[#F0EAE3] p-3 flex gap-3.5 active:scale-[0.99] transition ${sold ? 'opacity-55' : ''}`}>
                     <Thumb item={m} size={88} />
                     <div className="flex-1 min-w-0 flex flex-col">
-                      <p className={`font-black text-[15px] leading-snug ${sold ? 'line-through text-gray-500' : ''}`}>{m.name}</p>
-                      {m.description && <p className="text-xs text-gray-500 font-medium mt-0.5 line-clamp-2">{m.description}</p>}
+                      <p className={`font-semibold text-[15px] leading-snug ${sold ? 'line-through text-[#766E68]' : ''}`}>{m.name}</p>
+                      {m.description && <p className="text-xs text-[#766E68] font-normal mt-0.5 line-clamp-2">{m.description}</p>}
                       <div className="mt-auto pt-1.5 flex items-center gap-2 flex-wrap">
-                        <span className="font-black text-sm text-orange-600">{rp(m.price)}</span>
-                        {sold && <span className="text-[10px] font-black bg-red-500 text-white px-2 py-0.5 rounded-full">HABIS</span>}
-                        {hasVariants && !sold && <span className="text-[10px] font-bold bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full">ada pilihan</span>}
+                        <span className="font-semibold text-sm text-[#94474A]">{rp(m.price)}</span>
+                        {sold && <span className="text-[10px] font-semibold bg-[#EFE9E3] text-[#5C5450] px-2 py-0.5 rounded-full">HABIS</span>}
+                        {hasVariants && !sold && <span className="text-[10px] font-medium bg-[#E0EAF5] text-[#33567D] px-2 py-0.5 rounded-full">ada pilihan</span>}
                       </div>
                     </div>
                   </button>
@@ -271,7 +271,7 @@ export default function PublicMenu() {
         ))}
 
         {state === 'ok' && (
-          <footer className="text-center text-xs text-gray-400 font-medium pt-10">
+          <footer className="text-center text-xs text-[#9A918A] font-normal pt-10">
             <p>Harga bisa berubah sewaktu-waktu.</p>
             <p className="mt-1">{SHOP.name} · {SHOP.phoneDisplay}</p>
           </footer>
@@ -298,12 +298,12 @@ export default function PublicMenu() {
 
       {canOrder && !cartOpen && !statusOpen && !selected && (lines.length > 0 || addTo) && (
         <button onClick={() => { setOrderError(''); setCartOpen(true); }}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md bg-orange-600 text-white rounded-2xl shadow-xl px-5 py-3.5 flex items-center justify-between active:scale-95">
-          <span className="font-black text-sm">🛒 {cart.count} item{addTo ? ' (tambahan)' : ''}</span>
-          <span className="font-black text-sm">{rp(cart.total)}{cart.hasCustom ? ' + menyusul' : ''} · Lihat</span>
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md bg-[#F0C9C4] text-[#4A2020] rounded-2xl shadow-md px-5 py-3.5 flex items-center justify-between active:scale-95">
+          <span className="font-semibold text-sm">🛒 {cart.count} item{addTo ? ' (tambahan)' : ''}</span>
+          <span className="font-semibold text-sm">{rp(cart.total)}{cart.hasCustom ? ' + menyusul' : ''} · Lihat</span>
         </button>
       )}
-      {toast && !cartOpen && !statusOpen && <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[45] bg-gray-900 text-white text-xs font-black px-4 py-2.5 rounded-full shadow-lg">{toast}</div>}
+      {toast && !cartOpen && !statusOpen && <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[45] bg-[#3B3633] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">{toast}</div>}
     </div>
   );
 }
