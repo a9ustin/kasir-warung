@@ -87,6 +87,19 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
     }
   };
 
+  /** Sembunyikan / tampilkan SEMUA menu dalam satu kategori di menu publik (kasir tetap melihatnya). */
+  const setCategoryPublic = (category: string, show: boolean) => {
+    const ids = menuList.filter(m => m.category === category && (m.is_visible !== false) !== show).map(m => m.id);
+    if (!ids.length) return toast(show ? 'Semua sudah tampil.' : 'Semua sudah tersembunyi.');
+    confirm(show ? `Tampilkan ${ids.length} menu kategori "${category}" di menu publik?` : `Sembunyikan ${ids.length} menu kategori "${category}" dari menu publik? Kasir tetap bisa memakainya.`, async () => {
+      const { error } = await supabase.from('menus').update({ is_visible: show }).in('id', ids);
+      if (error) return toast('Gagal. Cek koneksi / sudah jalankan SQL menu digital?');
+      setMenuList(prev => prev.map(m => ids.includes(m.id) ? { ...m, is_visible: show } : m));
+      toast(show ? `Kategori ${category} tampil di menu publik ✅` : `Kategori ${category} disembunyikan dari menu publik ✅`);
+    });
+  };
+  const catMenus = categoryFilter === 'All' ? [] : menuList.filter(m => m.category === categoryFilter);
+  const catHidden = catMenus.filter(m => m.is_visible === false).length;
   const catOptions = allCategories.map(c => <option key={c}>{c}</option>);
   const rows = menuList
     .filter(m => (categoryFilter === 'All' || m.category === categoryFilter) && m.name.toLowerCase().includes(search.toLowerCase()))
@@ -135,6 +148,17 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
             <ModernInput placeholder="Cari..." value={search} onChange={e => setSearch(e.target.value)} className="text-sm" />
           </div>
         </div>
+        {categoryFilter !== 'All' && catMenus.length > 0 && (
+          <div className="px-5 py-3 border-b bg-gray-50 flex flex-wrap items-center gap-2">
+            <p className="text-xs font-bold text-gray-500 mr-auto">
+              Menu publik: {catMenus.length - catHidden} tampil{catHidden > 0 ? `, ${catHidden} tersembunyi` : ''} dari {catMenus.length} menu {categoryFilter}
+            </p>
+            <button onClick={() => setCategoryPublic(categoryFilter, false)} disabled={catHidden === catMenus.length}
+              className="text-xs font-black bg-white border-2 border-gray-200 text-gray-700 px-3 py-2 rounded-xl disabled:opacity-40">🙈 Sembunyikan semua {categoryFilter}</button>
+            <button onClick={() => setCategoryPublic(categoryFilter, true)} disabled={catHidden === 0}
+              className="text-xs font-black bg-white border-2 border-gray-200 text-gray-700 px-3 py-2 rounded-xl disabled:opacity-40">👁️ Tampilkan semua</button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left whitespace-nowrap">
             <thead className="bg-gray-50"><tr className="text-xs font-black text-gray-400 uppercase border-b">

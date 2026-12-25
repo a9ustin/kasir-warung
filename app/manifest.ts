@@ -1,10 +1,25 @@
 import type { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
+import { isMenuHost } from './lib/shop';
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  // Alamat menu publik: display "browser" = Chrome tidak menawarkan "Install". Hanya alamat kasir yang bisa di-install.
+  if (isMenuHost((await headers()).get('host'))) {
+    return {
+      name: 'Kedai Bu Sabar',
+      short_name: 'Kedai Bu Sabar',
+      start_url: '/',
+      display: 'browser',
+      background_color: '#FAF9F6',
+      theme_color: '#ffffff',
+      lang: 'id',
+      icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }],
+    };
+  }
   return {
     id: '/',
     name: 'Kasir Kedai Bu Sabar',
-    short_name: 'Kasir Kedai Bu Sabar',
+    short_name: 'Kasir KBS',
     description: 'Aplikasi kasir Kedai Bu Sabar',
     start_url: '/',
     scope: '/',
