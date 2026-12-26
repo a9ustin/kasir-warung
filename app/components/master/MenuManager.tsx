@@ -175,6 +175,28 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
     toast(`Daftar ${list.length} menu diunduh ✅`);
   };
 
+  const exportVariantCsv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['menu', 'kategori', 'grup_varian', 'wajib', 'boleh_pilih_banyak', 'pilihan', 'tambahan_harga', 'habis'].map(esc).join(',')];
+    const list = [...menuList].sort((a, b) => catOrder.indexOf(a.category) - catOrder.indexOf(b.category) || byMenuOrder(a, b));
+    for (const m of list) {
+      for (const link of menuVariantGroups.filter(l => l.menu_id === m.id)) {
+        const g = variantGroups.find(x => x.id === link.group_id);
+        if (!g) continue;
+        for (const o of variantOptions.filter(x => x.group_id === g.id)) {
+          lines.push([m.name, m.category, g.name, g.is_required ? 'ya' : 'tidak', g.is_multi ? 'ya' : 'tidak', o.option_name, o.price_add, o.is_sold_out ? 'ya' : 'tidak'].map(esc).join(','));
+        }
+      }
+    }
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'varian-menu.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(`Varian ${lines.length - 1} baris diunduh ✅`);
+  };
+
   const catHidden = catMenus.filter(m => m.is_visible === false).length;
   const catOptions = allCategories.map(c => <option key={c}>{c}</option>);
   const rows = (categoryFilter === 'All'
@@ -197,6 +219,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button onClick={exportCsv} className={GHOST}>⬇ Daftar menu (CSV)</button>
+        <button onClick={exportVariantCsv} className={GHOST}>⬇ Varian (CSV)</button>
         <button onClick={() => setShowOrder(v => !v)} className={GHOST}>↕ Urutan kategori</button>
         <button onClick={() => { setShowNewCat(v => !v); setShowNewMenu(false); }} className={GHOST}>+ Kategori</button>
         <button onClick={() => { setShowNewMenu(v => !v); setShowNewCat(false); }} className={BTN}>+ Menu baru</button>
