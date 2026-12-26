@@ -48,6 +48,29 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
   const [detailFor, setDetailFor] = useState<MenuItem | null>(null);
   const [dragCat, setDragCat] = useState<number | null>(null);
   const [dragMenu, setDragMenu] = useState<number | null>(null);
+  const [renamingCat, setRenamingCat] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+
+  /** Ganti nama kategori: semua menu di kategori itu ikut pindah ke nama baru. */
+  const renameCategory = async (oldName: string) => {
+    const next = renameValue.trim();
+    if (!next) return toast('Isi nama kategori!');
+    if (next === oldName) { setRenamingCat(null); return; }
+    if (allCategories.some(c => c.toLowerCase() === next.toLowerCase() && c !== oldName)) return toast('Nama itu sudah dipakai kategori lain!');
+    const ids = menuList.filter(m => m.category === oldName).map(m => m.id);
+    if (ids.length) {
+      const { error } = await supabase.from('menus').update({ category: next }).in('id', ids);
+      if (error) return toast('Gagal ganti nama. Cek koneksi.');
+      setMenuList(prev => prev.map(m => m.category === oldName ? { ...m, category: next } : m));
+    }
+    const updated = customCategories.map(c => c === oldName ? next : c);
+    setCustomCategories(updated);
+    try { localStorage.setItem('customCategories', JSON.stringify(updated)); } catch { /* abaikan */ }
+    if (categoryFilter === oldName) setCategoryFilter(next);
+    if (newCategory === oldName) setNewCategory(next);
+    setRenamingCat(null);
+    toast(`Kategori diganti jadi "${next}" ✅`);
+  };
 
   const addCategory = () => {
     const trimmed = newCategoryInput.trim();
@@ -206,8 +229,23 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
                 onDrop={() => { if (dragCat !== null) reorderCategories(dragCat, i); setDragCat(null); }} onDragEnd={() => setDragCat(null)}
                 className={`flex items-center gap-3 px-3 py-2 rounded-2xl border bg-white ${dragCat === i ? 'border-[#F0C9C4] shadow-md' : 'border-[#F0EAE3]'}`}>
                 <Grip />
-                <span className="flex-1 text-sm font-medium truncate">{c}</span>
-                <span className="text-xs text-[#766E68]">{catCounts.get(c)} menu</span>
+                {renamingCat === c ? (
+                  <form className="flex-1 flex items-center gap-1 min-w-0" onSubmit={e => { e.preventDefault(); renameCategory(c); }}>
+                    <input autoFocus value={renameValue} onChange={e => setRenameValue(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setRenamingCat(null); }}
+                      className="flex-1 min-w-0 px-2 py-1 text-sm rounded-xl border border-[#F0C9C4] bg-[#FBF8F5] outline-none" />
+                    <button type="submit" className="px-2 py-1 text-xs rounded-xl bg-[#F0C9C4] text-[#4A2020]">Simpan</button>
+                    <button type="button" onClick={() => setRenamingCat(null)} className="px-2 py-1 text-xs rounded-xl text-[#766E68]">Batal</button>
+                  </form>
+                ) : (
+                  <>
+                    <span className="flex-1 text-sm font-medium truncate">{c}</span>
+                    <span className="text-xs text-[#766E68]">{catCounts.get(c)} menu</span>
+                    <button type="button" aria-label={`Ganti nama ${c}`} title="Ganti nama" onClick={() => { setRenamingCat(c); setRenameValue(c); }}
+                      className="w-7 h-7 rounded-xl bg-[#F6EFEA] text-[#766E68] flex items-center justify-center">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                  </>
+                )}
                 <Arrow up label={`Naikkan ${c}`} disabled={i === 0} onClick={() => reorderCategories(i, i - 1)} />
                 <Arrow up={false} label={`Turunkan ${c}`} disabled={i === catOrder.length - 1} onClick={() => reorderCategories(i, i + 1)} />
               </div>
