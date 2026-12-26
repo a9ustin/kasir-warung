@@ -138,6 +138,20 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
     if (res.some(r => r.error)) { setMenuList(prev); toast('Gagal menyimpan urutan. Sudah jalankan SQL urutan?'); }
   };
 
+  const exportCsv = () => {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const list = [...menuList].sort((a, b) => catOrder.indexOf(a.category) - catOrder.indexOf(b.category) || byMenuOrder(a, b));
+    const lines = [['kategori', 'nama', 'harga', 'deskripsi', 'tampil_di_menu_publik', 'url_foto'].map(esc).join(',')];
+    for (const m of list) lines.push([m.category, m.name, m.price, m.description ?? '', m.is_visible === false ? 'tidak' : 'ya', m.image_url ?? ''].map(esc).join(','));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'daftar-menu.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(`Daftar ${list.length} menu diunduh ✅`);
+  };
+
   const catHidden = catMenus.filter(m => m.is_visible === false).length;
   const catOptions = allCategories.map(c => <option key={c}>{c}</option>);
   const rows = (categoryFilter === 'All'
@@ -159,6 +173,7 @@ export default function MenuManager({ data, toast, confirm }: { data: MenuData; 
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <button onClick={exportCsv} className={GHOST}>⬇ Daftar menu (CSV)</button>
         <button onClick={() => setShowOrder(v => !v)} className={GHOST}>↕ Urutan kategori</button>
         <button onClick={() => { setShowNewCat(v => !v); setShowNewMenu(false); }} className={GHOST}>+ Kategori</button>
         <button onClick={() => { setShowNewMenu(v => !v); setShowNewCat(false); }} className={BTN}>+ Menu baru</button>
